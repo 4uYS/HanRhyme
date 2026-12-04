@@ -1,0 +1,22 @@
+{
+  "name": "hanrhyme",
+  "version": "1.0.0",
+  "description": "汉韵 HanRhyme —— 基于 SharpVox/DECtalk 的中文语音合成：拼音经英文谐音表自然连读，顺滑不颤",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node examples/node-demo.mjs",
+    "verify": "node examples/verify.mjs"
+  },
+  "dependencies": {
+    "pinyin-pro": "^3.29.5"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

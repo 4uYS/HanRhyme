@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>汉韵 HanRhyme · API 服务</title>
+<style>
+  :root{--bg:#e0e5ec;--panel:#fff;--inset:#e9edf3;--text:#4a5568;--muted:#8b98ab;--accent:#5b8cff;--accent2:#2bb686;--radius:16px;--out:9px 9px 18px rgba(163,177,198,.65),-9px -9px 18px rgba(255,255,255,.95);--in:inset 5px 5px 10px rgba(163,177,198,.65),inset -5px -5px 10px rgba(255,255,255,.95)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 16px 70px}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 4px;color:#3d4757}h1 small{font-size:.5em;color:var(--muted);font-weight:500}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+  .panel{background:var(--panel);border-radius:var(--radius);box-shadow:var(--out);padding:20px 22px;margin-bottom:18px}
+  h2{font-size:15px;margin:0 0 12px;color:var(--muted)}
+  code{background:var(--inset);padding:2px 7px;border-radius:6px;font-size:12px;color:var(--accent2)}
+  pre{background:var(--inset);border-radius:12px;padding:16px;font-size:12.5px;overflow:auto;color:#5a6779;box-shadow:var(--in)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid #d5dce6}th{color:var(--muted)}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>汉韵 <small>HanRhyme · API 服务</small></h1>
+  <div class="sub">文本 → 语音的 HTTP 接口。GitHub Pages 只能托管静态页面，真正的 HTTP API 由独立 Node 服务提供。</div>
+
+  <div class="panel">
+    <h2>在线 API 服务</h2>
+    <p style="font-size:13px">已部署的在线服务（含 UI 操作界面与 HTTP API）：</p>
+    <pre>https://a81f882e1195e4a6d.app.workbuddy.host/?sharecode=O3OQBVGOF3</pre>
+    <p class="sub" style="margin:0">完整保留 <code>?sharecode=O3OQBVGOF3</code>（访问凭据）。</p>
+  </div>
+
+  <div class="panel">
+    <h2>接口列表</h2>
+    <table>
+      <tr><th>接口</th><th>说明</th><th>返回</th></tr>
+      <tr><td><code>GET /api/speak</code></td><td>文本转语音。<code>text</code>、<code>engine</code>（phonetic 默认 / phoneme）</td><td><code>audio/wav</code></td></tr>
+      <tr><td><code>GET /api/notation</code></td><td>查询谐音串 / 声调记谱</td><td><code>application/json</code></td></tr>
+      <tr><td><code>GET /api/health</code></td><td>健康检查</td><td><code>application/json</code></td></tr>
+    </table>
+    <p style="font-size:13px;margin-top:14px">均支持 GET（查询参数）与 POST（JSON body），已开放跨域。</p>
+  </div>
+
+  <div class="panel">
+    <h2>调用示例</h2>
+    <pre># 纯谐音（默认）
+curl -G "https://a81f882e1195e4a6d.app.workbuddy.host/api/speak" \
+  --data-urlencode "sharecode=O3OQBVGOF3" \
+  --data-urlencode "text=你好世界" -o hello.wav
+
+# 旧方案：音素 + 声调
+curl -G "https://a81f882e1195e4a6d.app.workbuddy.host/api/speak" \
+  --data-urlencode "sharecode=O3OQBVGOF3" \
+  --data-urlencode "text=你好世界" \
+  --data-urlencode "engine=phoneme" -o hello_tone.wav</pre>
+  </div>
+
+  <div class="panel" style="font-size:12.5px;color:var(--muted)">
+    本地自建服务：<code>node server.mjs</code>（见仓库），监听 <code>$PORT</code>。返回 <a href="index.html">首页</a>。
+  </div>
+</div>
+</body>
+</html>

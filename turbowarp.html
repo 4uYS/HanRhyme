@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>汉韵 HanRhyme · TurboWarp 扩展</title>
+<style>
+  :root{--bg:#e0e5ec;--panel:#fff;--inset:#e9edf3;--text:#4a5568;--muted:#8b98ab;--accent:#5b8cff;--accent2:#2bb686;--radius:16px;--out:9px 9px 18px rgba(163,177,198,.65),-9px -9px 18px rgba(255,255,255,.95);--in:inset 5px 5px 10px rgba(163,177,198,.65),inset -5px -5px 10px rgba(255,255,255,.95)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 16px 70px}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 4px;color:#3d4757}h1 small{font-size:.5em;color:var(--muted);font-weight:500}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+  .panel{background:var(--panel);border-radius:var(--radius);box-shadow:var(--out);padding:20px 22px;margin-bottom:18px}
+  h2{font-size:15px;margin:0 0 12px;color:var(--muted)}
+  code{background:var(--inset);padding:2px 7px;border-radius:6px;font-size:12px;color:var(--accent2)}
+  pre{background:var(--inset);border-radius:12px;padding:16px;font-size:12.5px;overflow:auto;color:#5a6779;box-shadow:var(--in)}
+  a{color:var(--accent)}
+  .btn{display:inline-block;background:var(--accent2);color:#fff;padding:9px 16px;border-radius:10px;text-decoration:none;font-size:13px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>汉韵 <small>HanRhyme · TurboWarp 扩展</small></h1>
+  <div class="sub">在 TurboWarp 里直接朗读中文。单文件扩展，内嵌拼音表与语音引擎，完全离线运行。</div>
+
+  <div class="panel">
+    <h2>一键安装</h2>
+    <p style="font-size:13px">打开下面的链接即可把扩展加载到 TurboWarp 编辑器：</p>
+    <a class="btn" href="https://turbowarp.org/editor?extension=https://4uys.github.io/HanRhyme/HanRhyme.js" target="_blank">在 TurboWarp 中打开</a>
+    <p style="font-size:13px;margin-top:14px">或手动添加扩展 URL：</p>
+    <pre>https://4uys.github.io/HanRhyme/HanRhyme.js</pre>
+    <p class="sub" style="margin:0">扩展以非沙盒（unsandboxed）模式运行，加载时会弹出确认，请选择允许。</p>
+  </div>
+
+  <div class="panel">
+    <h2>积木块</h2>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <tr><td style="padding:8px;border-bottom:1px solid #d5dce6"><code>朗读中文 [文字]</code></td><td style="padding:8px;border-bottom:1px solid #d5dce6">朗读，不等待</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid #d5dce6"><code>朗读中文 [文字] 并等待</code></td><td style="padding:8px;border-bottom:1px solid #d5dce6">朗读并等待播放完成</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid #d5dce6"><code>把 [文字] 转成英文谐音</code></td><td style="padding:8px;border-bottom:1px solid #d5dce6">返回谐音串（调试用）</td></tr>
+      <tr><td style="padding:8px"><code>停止所有朗读</code></td><td style="padding:8px">停止播放</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="font-size:12.5px;color:var(--muted)">
+    扩展源码：<a href="HanRhyme.js">HanRhyme.js</a>（单文件，自动生成）· 构建方式见仓库 <code>build-extension.mjs</code>。返回 <a href="index.html">首页</a>。
+  </div>
+</div>
+</body>
+</html>
