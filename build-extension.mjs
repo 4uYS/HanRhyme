@@ -62,6 +62,20 @@ const extension = `// Name: HanRhyme 汉韵 - Chinese TTS
   const textToPhonetic = entry.textToPhonetic;
 
   let g_sources = [];
+  // 用户设置的音色/语速/音调/音量命令，作为前缀作用于后续每次朗读
+  let g_voiceCmd = "";
+  let g_rateCmd = "";
+  let g_pitchCmd = "";
+  let g_volumeCmd = "";
+  function prefixCmd() {
+    return [g_voiceCmd, g_rateCmd, g_pitchCmd, g_volumeCmd].filter(Boolean).join(" ");
+  }
+  const VOICE_MENU = [
+    ["默认", ""], ["Beth 女声", "beth"], ["Chris 中性", "chris"],
+    ["Deborah 清晰", "deborah"], ["Jack 男声", "jack"], ["Jess 女声", "jess"],
+    ["John 男声", "john"], ["Matt 低沉", "matt"], ["Pirate 海盗", "pirate"],
+    ["Tommy 童声", "tommy"], ["Whisper 耳语", "whisper"],
+  ];
 
   class HanRhyme {
     getInfo() {
@@ -72,6 +86,12 @@ const extension = `// Name: HanRhyme 汉韵 - Chinese TTS
         color1: "#2bb686",
         color2: "#1e9e73",
         color3: "#17795a",
+        menus: {
+          voices: {
+            acceptReporters: true,
+            items: VOICE_MENU,
+          },
+        },
         blocks: [
           {
             opcode: "speak",
@@ -107,6 +127,43 @@ const extension = `// Name: HanRhyme 汉韵 - Chinese TTS
             },
           },
           {
+            opcode: "setVoice",
+            blockType: Scratch.BlockType.COMMAND,
+            text: "设置音色为 [VOICE]",
+            arguments: {
+              VOICE: { type: Scratch.ArgumentType.STRING, menu: "voices", defaultValue: "" },
+            },
+          },
+          {
+            opcode: "setRate",
+            blockType: Scratch.BlockType.COMMAND,
+            text: "设置语速为 [RATE] (40慢-600快)",
+            arguments: {
+              RATE: { type: Scratch.ArgumentType.NUMBER, defaultValue: 180 },
+            },
+          },
+          {
+            opcode: "setPitch",
+            blockType: Scratch.BlockType.COMMAND,
+            text: "设置音调为 [PITCH] Hz (40-500)",
+            arguments: {
+              PITCH: { type: Scratch.ArgumentType.NUMBER, defaultValue: 180 },
+            },
+          },
+          {
+            opcode: "setVolume",
+            blockType: Scratch.BlockType.COMMAND,
+            text: "设置音量为 [VOL] (0-100)",
+            arguments: {
+              VOL: { type: Scratch.ArgumentType.NUMBER, defaultValue: 60 },
+            },
+          },
+          {
+            opcode: "resetVoice",
+            blockType: Scratch.BlockType.COMMAND,
+            text: "重置音色与音效",
+          },
+          {
             opcode: "stopAll",
             blockType: Scratch.BlockType.COMMAND,
             text: "停止所有朗读",
@@ -117,7 +174,10 @@ const extension = `// Name: HanRhyme 汉韵 - Chinese TTS
 
     _synth(text) {
       // 中文 → 英文谐音串 → DECtalk 英语 TTS（顺滑不颤）
-      const phonetic = textToPhonetic(Scratch.Cast.toString(text));
+      // 前置用户设置的音色/语速/音调/音量命令
+      let phonetic = textToPhonetic(Scratch.Cast.toString(text));
+      const pre = prefixCmd();
+      if (pre) phonetic = pre + " " + phonetic;
       const str = Module.stringToNewUTF8(phonetic);
       const length = Module._sv_speak(tts, str, 22050);
       Module._free(str);
@@ -159,6 +219,30 @@ const extension = `// Name: HanRhyme 汉韵 - Chinese TTS
 
     toPhonetic(args) {
       return textToPhonetic(Scratch.Cast.toString(args.WORDS));
+    }
+
+    setVoice(args) {
+      const v = Scratch.Cast.toString(args.VOICE).trim();
+      g_voiceCmd = v ? \`[:voice \${v}]\` : "";
+    }
+
+    setRate(args) {
+      const n = Math.max(40, Math.min(600, Math.round(Scratch.Cast.toNumber(args.RATE))));
+      g_rateCmd = \`[:rate \${n}]\`;
+    }
+
+    setPitch(args) {
+      const n = Math.max(40, Math.min(500, Math.round(Scratch.Cast.toNumber(args.PITCH))));
+      g_pitchCmd = \`[:pitch \${n}]\`;
+    }
+
+    setVolume(args) {
+      const n = Math.max(0, Math.min(100, Math.round(Scratch.Cast.toNumber(args.VOL))));
+      g_volumeCmd = \`[:volume \${n}]\`;
+    }
+
+    resetVoice() {
+      g_voiceCmd = ""; g_rateCmd = ""; g_pitchCmd = ""; g_volumeCmd = "";
     }
 
     stopAll() {

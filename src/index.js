@@ -35,13 +35,31 @@ const SAMPLE_RATE = 22050;
  *
  * 这与 A/B 试听页里的 B 方案（英文谐音_*.wav）完全一致。
  */
-export function textToPhonetic(text) {
+function chineseToPhonetic(text) {
   const items = pinyin(String(text), { toneType: 'num', type: 'array' });
   const out = [];
   for (const item of items) {
     const s = String(item);
     if (/^[a-züv]+[0-5]?$/i.test(s)) {
       const ph = pinyinToPhonetic(s);
+      if (ph) out.push(ph);
+    }
+  }
+  return out.join(' ');
+}
+
+export function textToPhonetic(text) {
+  const raw = String(text);
+  // DECtalk 内联命令（[:voice x] / [:pitch N] / [:rate N] / [:volume N]
+  // / [:tone a,b] / [:klattsch on|off] / [:custom ...] 等）必须原样透传给引擎。
+  // 按命令切段：命令段直接保留，普通段才做中文→谐音转换，避免命令被逐字拆散。
+  const parts = raw.split(/(\[:[^\]]*\])/g).filter((s) => s !== '');
+  const out = [];
+  for (const part of parts) {
+    if (/^\[:[^\]]*\]$/.test(part)) {
+      out.push(part);           // 内联命令原样透传
+    } else {
+      const ph = chineseToPhonetic(part);
       if (ph) out.push(ph);
     }
   }

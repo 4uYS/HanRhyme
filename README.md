@@ -68,9 +68,32 @@ console.log(textToPhonetic('你好世界'));  // "nee how shir jyeh"
 
 Node 端用 `ChineseTTS.create({ wasmBinary: fs.readFileSync('./src/sharpvox.wasm') })`。
 
+## 音色与音效（DECtalk 内联命令）
+
+默认纯谐音方案支持 DECtalk 内联命令，直接写进文本即可，全程生效：
+
+```
+[:voice pirate] 你好世界          # 切换音色
+[:rate 220] 你好                  # 语速 40-600
+[:pitch 200] 你好                 # 音调 40-500Hz
+[:volume 80] 你好                 # 音量 0-100
+[:tone 1000,500]                  # 纯哔声（频率Hz, 时长ms）
+[:klattsch on] ... [:klattsch off] # 切换到音素演唱模式
+```
+
+10 种内置音色：`beth`（女声）、`chris`（中性）、`deborah`（清晰）、`jack`、`jess`、`john`、`matt`（低沉）、`pirate`（海盗）、`tommy`（童声）、`whisper`（耳语）。`textToPhonetic()` 会自动把这些命令按段切分、原样透传给引擎，不会把命令当中文拆成音素。
+
+TurboWarp 扩展提供对应积木：`设置音色为`、`设置语速为`、`设置音调为`、`设置音量为`、`重置音色与音效`（共 9 个积木）。
+
 ## HTTP API
 
 见 [api.html](api.html)。核心接口：`GET /api/speak`（text→WAV）、`GET /api/notation`（谐音串/记谱 JSON）、`GET /api/health`。默认 `engine=phonetic`，可选 `engine=phoneme`。
+
+纯谐音模式额外支持 `voice`、`rate`、`pitch`、`volume` 参数，例如：
+
+```
+GET /api/speak?text=你好世界&voice=pirate&rate=220&pitch=200&volume=80
+```
 
 ## 收录 / 推流
 

@@ -3,167 +3,319 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>汉韵 HanRhyme · 中文语音合成</title>
+<title>汉韵 HanRhyme · 中文语音合成试听与分析</title>
 <script type="importmap">
 { "imports": { "pinyin-pro": "./src/vendor/pinyin-pro/index.mjs" } }
 </script>
 <style>
-  :root{--bg:#e0e5ec;--panel:#fff;--inset:#e9edf3;--text:#4a5568;--muted:#8b98ab;--accent:#5b8cff;--accent2:#2bb686;--red:#e05a6b;--radius:18px;--sd:rgba(163,177,198,.65);--sl:rgba(255,255,255,.95);--out:9px 9px 18px var(--sd),-9px -9px 18px var(--sl);--out-sm:5px 5px 10px var(--sd),-5px -5px 10px var(--sl);--in:inset 5px 5px 10px var(--sd),inset -5px -5px 10px var(--sl);--in-sm:inset 3px 3px 6px var(--sd),inset -3px -3px 6px var(--sl)}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.6;padding:30px 16px 70px}
-  .wrap{max-width:1000px;margin:0 auto}
-  header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
-  h1{font-size:26px;margin:0 0 4px;color:#3d4757}
-  h1 small{font-size:.5em;color:var(--muted);font-weight:500;letter-spacing:.3px;margin-left:6px}
-  .sub{color:var(--muted);font-size:13px;max-width:660px}
-  .badge{font-size:12px;color:var(--accent2);background:var(--panel);box-shadow:var(--out-sm);padding:6px 14px;border-radius:20px;white-space:nowrap}
-  .panel{background:var(--panel);border-radius:var(--radius);box-shadow:var(--out);padding:20px 22px;margin-bottom:20px}
-  h2{font-size:15px;margin:0 0 14px;color:var(--muted);font-weight:600}
-  .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-  input[type=text]{flex:1 1 320px;background:var(--inset);border:none;color:var(--text);padding:12px 16px;border-radius:12px;font-size:16px;outline:none;box-shadow:var(--in)}
-  input[type=text]:focus{box-shadow:var(--in),0 0 0 2px var(--accent)}
-  button{background:var(--panel);color:var(--accent);border:none;padding:11px 20px;border-radius:12px;font-size:14px;cursor:pointer;font-weight:600;transition:.15s;box-shadow:var(--out-sm)}
-  button:active{box-shadow:var(--in-sm)}
+  :root {
+    --bg:#e0e5ec; --panel:#ffffff; --inset:#e9edf3; --line:#d5dce6;
+    --text:#4a5568; --muted:#8b98ab; --accent:#5b8cff; --accent2:#2bb686;
+    --red:#e05a6b; --radius:16px;
+    --sd:rgba(163,177,198,.65); --sl:rgba(255,255,255,.95);
+    --out:9px 9px 18px var(--sd), -9px -9px 18px var(--sl);
+    --out-sm:5px 5px 10px var(--sd), -5px -5px 10px var(--sl);
+    --in:inset 5px 5px 10px var(--sd), inset -5px -5px 10px var(--sl);
+    --in-sm:inset 3px 3px 6px var(--sd), inset -3px -3px 6px var(--sl);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.6; padding: 28px 16px 60px; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; color:#3d4757; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  .panel { background: var(--panel); border-radius: var(--radius); box-shadow: var(--out);
+    padding: 20px 22px; margin-bottom: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  input[type=text] { flex: 1 1 320px; background: var(--inset); border: none; color: var(--text);
+    padding: 12px 16px; border-radius: 12px; font-size: 16px; outline: none; box-shadow: var(--in); }
+  input[type=text]:focus { box-shadow: var(--in), 0 0 0 2px var(--accent); }
+  button { background: var(--panel); color: var(--accent); border: none; padding: 11px 20px;
+    border-radius: 12px; font-size: 14px; cursor: pointer; font-weight: 600; transition:.15s; box-shadow: var(--out-sm); }
+  button:hover { filter: brightness(1.03); }
+  button:active { box-shadow: var(--in-sm); }
   button.primary{background:var(--accent);color:#fff}
-  button.ghost{color:var(--muted)}
-  button.stop{color:var(--red)}
-  button:disabled{opacity:.5;cursor:not-allowed}
-  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-  .chip{background:var(--panel);color:var(--muted);padding:6px 14px;border-radius:20px;font-size:13px;cursor:pointer;box-shadow:var(--out-sm)}
-  .chip:hover{color:var(--accent)}
-  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
-  #phonetic{background:var(--inset);border-radius:12px;padding:14px 16px;color:var(--accent2);word-break:break-all;box-shadow:var(--in)}
-  .stats{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;font-size:13px;color:var(--muted)}
-  .stats b{color:var(--text);font-variant-numeric:tabular-nums}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-  @media(max-width:720px){.grid2{grid-template-columns:1fr}}
-  canvas{width:100%;height:170px;background:var(--inset);border-radius:12px;display:block;box-shadow:var(--in)}
-  .status{font-size:13px;color:var(--muted);min-height:20px;margin-top:10px}
-  .err{color:var(--red)}
-  code{background:var(--inset);padding:2px 7px;border-radius:6px;font-size:12px;box-shadow:var(--in-sm);color:var(--accent2)}
-  pre{background:var(--inset);border-radius:12px;padding:16px;font-size:12.5px;overflow:auto;color:#5a6779;box-shadow:var(--in);margin:0 0 14px}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #d5dce6}
-  th{color:var(--muted);font-weight:600}
-  a{color:var(--accent)}
-  .note{font-size:12.5px;color:var(--muted);margin-top:12px}
+  button.ghost { color: var(--muted); }
+  button.stop { color: var(--red); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .seg { display:inline-flex; background:var(--inset); border-radius:12px; padding:5px; gap:5px; box-shadow:var(--in) }
+  .seg button { background:transparent; color:var(--muted); padding:8px 16px; font-size:13px; border-radius:9px; box-shadow:none }
+  .seg button:active{box-shadow:none}
+  .seg button.on { background:var(--panel); color:var(--accent); box-shadow:var(--out-sm) }
+  .seg button.on.alt { color:var(--accent2) }
+  .slider { display: flex; align-items: center; gap: 10px; min-width: 240px; }
+  .slider label { color: var(--muted); font-size: 13px; white-space: nowrap; min-width: 92px; }
+  .slider input { flex: 1; accent-color: var(--accent); }
+  .slider output { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 48px; text-align: right; color:var(--text); }
+  select { background:var(--inset);border:none;color:var(--text);padding:10px 14px;border-radius:11px;font-size:14px;outline:none;box-shadow:var(--in);cursor:pointer; }
+  select:focus { box-shadow:var(--in),0 0 0 2px var(--accent); }
+  .voicerow { display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid rgba(0,0,0,.05); }
+  .hidden { display:none!important }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .chip { background: var(--panel); color:var(--muted); padding: 6px 14px; border-radius: 20px; font-size: 13px;
+    cursor: pointer; box-shadow: var(--out-sm); }
+  .chip:hover { color: var(--accent); }
+  .chip:active { box-shadow: var(--in-sm); }
+  .chip.tone { color:var(--accent2); }
+  h2 { font-size: 15px; margin: 0 0 14px; color: var(--muted); font-weight: 600; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+  #notation { background: var(--inset); border-radius: 12px; padding: 14px 16px;
+    color: var(--accent2); word-break: break-all; max-height: 130px; overflow: auto; box-shadow: var(--in); }
+  canvas { width: 100%; height: 190px; background: var(--inset); border-radius: 12px; display: block; box-shadow: var(--in); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap:wrap; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .status { font-size: 13px; color: var(--muted); min-height: 20px; margin-top:10px; }
+  .err { color: var(--red); }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+  code { background: var(--inset); padding: 2px 6px; border-radius: 6px; font-size: 12px; box-shadow: var(--in-sm); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div>
-      <h1>汉韵 <small>HanRhyme</small></h1>
-      <div class="sub">中文语音合成 · 拼音经 413 音节英文谐音表，交给 DECtalk 英语自然连读——顺滑不颤。基于 SharpVox WASM，浏览器端离线合成，无需后端。</div>
-    </div>
-    <div class="badge">● GitHub Pages · 纯前端</div>
-  </header>
+  <h1>汉韵 <span style="font-size:.62em;color:var(--muted);font-weight:500;letter-spacing:.3px">HanRhyme</span></h1>
+  <div class="sub">中文语音合成 · 默认方案：拼音 → 英文谐音表 → DECtalk 英语自然连读（顺滑不颤）· 完全离线运行</div>
 
   <div class="panel">
-    <h2>① 在线试听</h2>
     <div class="row">
-      <input type="text" id="text" value="你好，世界！" placeholder="输入中文，例如：今天天气不错">
+      <input type="text" id="text" value="你好，世界！" placeholder="输入中文，例如：你好世界">
       <button id="play" class="primary">▶ 播放</button>
       <button id="stop" class="stop ghost">■ 停止</button>
       <button id="download" class="ghost">↓ 下载 WAV</button>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <div class="seg" id="engineSeg">
+        <button data-engine="phonetic" class="on">纯谐音（推荐）</button>
+        <button data-engine="phoneme">音素 + 声调（对照）</button>
+      </div>
+    </div>
+    <div class="voicerow" id="voiceRow">
+      <div class="slider" style="min-width:auto"><label>音色</label>
+        <select id="voice">
+          <option value="">默认</option>
+          <option value="beth">Beth · 女声</option><option value="chris">Chris · 中性</option>
+          <option value="deborah">Deborah · 清晰</option><option value="jack">Jack · 男声</option>
+          <option value="jess">Jess · 女声</option><option value="john">John · 男声</option>
+          <option value="matt">Matt · 低沉</option><option value="pirate">Pirate · 海盗</option>
+          <option value="tommy">Tommy · 童声</option><option value="whisper">Whisper · 耳语</option>
+        </select>
+      </div>
+      <div class="slider"><label>语速</label><input type="range" id="rate" min="40" max="600" value="180"><output id="rateOut">180</output></div>
+      <div class="slider"><label>音调 Hz</label><input type="range" id="pitch" min="40" max="500" value="180"><output id="pitchOut">180</output></div>
+      <div class="slider"><label>音量</label><input type="range" id="volume" min="0" max="100" value="60"><output id="volumeOut">60</output></div>
+    </div>
+    <div class="row hidden" id="advanced" style="margin-top:16px">
+      <div class="slider"><label>基线音高</label><input type="range" id="base" min="100" max="280" value="180"><output id="baseOut">180</output></div>
+      <div class="slider"><label>单音节时长</label><input type="range" id="dur" min="100" max="500" value="190"><output id="durOut">190</output></div>
     </div>
     <div class="chips" id="chips"></div>
     <div class="status" id="status">正在加载引擎…</div>
   </div>
 
   <div class="panel">
-    <h2>② 生成的英文谐音串</h2>
-    <div id="phonetic" class="mono">—</div>
+    <h2 id="notationTitle">生成的英文谐音串</h2>
+    <div id="notation" class="mono">—</div>
     <div class="stats" id="stats"></div>
   </div>
 
   <div class="grid2">
-    <div class="panel"><h2>③ 基频 F0 曲线</h2><canvas id="f0canvas"></canvas></div>
-    <div class="panel"><h2>④ 波形 / 能量包络</h2><canvas id="wavcanvas"></canvas></div>
+    <div class="panel">
+      <h2>基频 F0 曲线</h2>
+      <canvas id="f0canvas"></canvas>
+      <div class="legend"><span><i style="background:var(--accent)"></i>本次合成</span></div>
+    </div>
+    <div class="panel">
+      <h2>波形 / 能量包络</h2>
+      <canvas id="wavcanvas"></canvas>
+    </div>
   </div>
 
-  <div class="panel">
-    <h2>⑤ JavaScript API（浏览器端）</h2>
-    <p class="note">GitHub Pages 是纯静态托管，无法运行 Node 后端。本页演示与 HTTP API 等价的浏览器端调用：直接 import 本模块的 <code>ChineseTTS</code>，在前端完成合成。</p>
-    <pre>import { ChineseTTS, textToPhonetic, pcmToWav } from './src/index.js';
-
-const tts = await ChineseTTS.create({ wasmUrl: './src/sharpvox.wasm' });
-const phonetic = textToPhonetic('你好世界');   // "nee how shir jyeh"
-const pcm = tts.speak('你好世界');              // Float32Array @ 22050Hz
-const wav = pcmToWav(pcm);                      // ArrayBuffer
-
-// 旧方案（有四声，略有颤）：tts.speak('你好', { engine: 'phoneme' })</pre>
-    <p class="note">需要真正的 HTTP 接口（<code>/api/speak</code>、<code>/api/notation</code>）？见 <a href="api.html">API 服务说明</a>。</p>
-  </div>
-
-  <div class="panel" style="color:var(--muted);font-size:12.5px">
-    <a href="https://github.com/4uYS/HanRhyme">GitHub 仓库</a> ·
-    <a href="HanRhyme.js">TurboWarp 扩展文件</a> ·
-    <a href="turbowarp.html">扩展安装说明</a> ·
-    <a href="api.html">API 服务</a>
+  <div class="panel" id="tonePanel">
+    <h2>四声参考轮廓（妈 mā / 麻 má / 马 mǎ / 骂 mà）</h2>
+    <canvas id="tonecanvas"></canvas>
+    <div class="legend">
+      <span><i style="background:#e74c3c"></i>一声 阴平</span>
+      <span><i style="background:#3498db"></i>二声 阳平</span>
+      <span><i style="background:#27ae60"></i>三声 上声</span>
+      <span><i style="background:#9b59b6"></i>四声 去声</span>
+    </div>
+    <div class="note">此四声参考图来自旧「音素+声调」方案。默认纯谐音方案不带四声轮廓，4 个字读音相同；如需四声请切换到「音素+声调」。</div>
   </div>
 </div>
 
 <script type="module">
-import { ChineseTTS, textToPhonetic, pcmToWav } from './src/index.js';
-const $ = id => document.getElementById(id);
-let tts=null, audioCtx=null, source=null, lastWav=null;
+import { ChineseTTS, textToPhonetic, textToNotation, pcmToWav } from './src/index.js';
 
-function estimateF0(buf,sr=22050,fmin=80,fmax=400){
-  const frame=Math.round(sr*.04),hop=Math.round(sr*.015),minLag=Math.floor(sr/fmax),maxLag=Math.ceil(sr/fmin),out=[];
-  for(let s=0;s+frame<=buf.length;s+=hop){
-    let e=0,mean=0;for(let i=0;i<frame;i++){e+=buf[s+i]*buf[s+i];mean+=buf[s+i]}mean/=frame;
-    if(Math.sqrt(e/frame)<.008){out.push([s/sr,NaN]);continue}
-    let best=-1,lag=0;
-    for(let L=minLag;L<=maxLag;L++){let n=0,d1=0,d2=0;for(let i=0;i<frame-L;i++){const a=buf[s+i]-mean,b=buf[s+i+L]-mean;n+=a*b;d1+=a*a;d2+=b*b}const c=n/(Math.sqrt(d1*d2)+1e-9);if(c>best){best=c;lag=L}}
-    out.push([s/sr,best>.55?sr/lag:NaN]);
+const $ = id => document.getElementById(id);
+let tts = null, audioCtx = null, source = null, lastWav = null, engine = 'phonetic';
+
+// F0 估计（自相关法），与测试脚本一致
+function estimateF0(buf, sr = 22050, fmin = 80, fmax = 400) {
+  const frame = Math.round(sr * 0.04), hop = Math.round(sr * 0.015);
+  const minLag = Math.floor(sr / fmax), maxLag = Math.ceil(sr / fmin);
+  const out = [];
+  for (let s = 0; s + frame <= buf.length; s += hop) {
+    let e = 0, mean = 0;
+    for (let i = 0; i < frame; i++) { e += buf[s+i]*buf[s+i]; mean += buf[s+i]; }
+    mean /= frame;
+    if (Math.sqrt(e/frame) < 0.008) { out.push([s/sr, NaN]); continue; }
+    let best = -1, lag = 0;
+    for (let L = minLag; L <= maxLag; L++) {
+      let num=0,d1=0,d2=0;
+      for (let i = 0; i < frame - L; i++) {
+        const a = buf[s+i]-mean, b = buf[s+i+L]-mean;
+        num += a*b; d1 += a*a; d2 += b*b;
+      }
+      const c = num/(Math.sqrt(d1*d2)+1e-9);
+      if (c > best) { best = c; lag = L; }
+    }
+    out.push([s/sr, best > 0.55 ? sr/lag : NaN]);
   }
   return out;
 }
-function drawCurve(canvas,pts){
-  const dpr=devicePixelRatio||1,r=canvas.getBoundingClientRect();canvas.width=r.width*dpr;canvas.height=r.height*dpr;
-  const g=canvas.getContext('2d');g.scale(dpr,dpr);const W=r.width,H=r.height,pad=30;
-  g.fillStyle='#e9edf3';g.fillRect(0,0,W,H);
-  const maxT=Math.max(...pts.map(p=>p[0]),.1),X=t=>pad+t/maxT*(W-pad-10),Y=f=>H-pad-(f-70)/(330-70)*(H-pad-14);
-  g.strokeStyle='#d5dce6';g.fillStyle='#8b98ab';g.font='10px sans-serif';
-  for(const hz of [100,150,200,250,300]){g.beginPath();g.moveTo(pad,Y(hz));g.lineTo(W-10,Y(hz));g.stroke();g.fillText(hz+'Hz',4,Y(hz)+3)}
-  g.strokeStyle='#5b8cff';g.lineWidth=2;g.beginPath();let started=false;
-  for(const [t,f] of pts){if(!isFinite(f)){started=false;continue}const x=X(t),y=Y(f);if(!started){g.moveTo(x,y);started=true}else g.lineTo(x,y)}g.stroke();
+
+function drawCurve(canvas, series, { ymin=70, ymax=330, xmax=null } = {}) {
+  const dpr = window.devicePixelRatio || 1;
+  const r = canvas.getBoundingClientRect();
+  canvas.width = r.width*dpr; canvas.height = r.height*dpr;
+  const g = canvas.getContext('2d'); g.scale(dpr,dpr);
+  const W = r.width, H = r.height, pad = 30;
+  g.fillStyle = '#e9edf3'; g.fillRect(0,0,W,H);
+  const maxT = xmax || Math.max(...series.flatMap(s => s.pts.map(p=>p[0])), 0.1);
+  const X = t => pad + (t/maxT)*(W-pad-10);
+  const Y = f => H-pad - ((f-ymin)/(ymax-ymin))*(H-pad-14);
+  g.strokeStyle = '#d5dce6'; g.lineWidth = 1; g.font = '10px sans-serif'; g.fillStyle = '#8b98ab';
+  for (const hz of [100,150,200,250,300]) {
+    g.beginPath(); g.moveTo(pad,Y(hz)); g.lineTo(W-10,Y(hz)); g.stroke();
+    g.fillText(hz+'Hz', 4, Y(hz)+3);
+  }
+  for (const s of series) {
+    g.strokeStyle = s.color; g.lineWidth = 2; g.beginPath();
+    let started = false;
+    for (const [t,f] of s.pts) {
+      if (!isFinite(f)) { started = false; continue; }
+      const x=X(t), y=Y(f);
+      if (!started) { g.moveTo(x,y); started=true; } else g.lineTo(x,y);
+    }
+    g.stroke();
+  }
 }
-function drawWave(canvas,pcm){
-  const dpr=devicePixelRatio||1,r=canvas.getBoundingClientRect();canvas.width=r.width*dpr;canvas.height=r.height*dpr;
-  const g=canvas.getContext('2d');g.scale(dpr,dpr);const W=r.width,H=r.height,mid=H/2;
-  g.fillStyle='#e9edf3';g.fillRect(0,0,W,H);g.strokeStyle='#5b8cff';g.lineWidth=1;g.beginPath();
-  const step=Math.max(1,Math.floor(pcm.length/W));
-  for(let x=0;x<W;x++){let pk=0;for(let i=x*step;i<Math.min((x+1)*step,pcm.length);i++)pk=Math.max(pk,Math.abs(pcm[i]));const y=mid-pk*mid*.92;x===0?g.moveTo(x,y):g.lineTo(x,y)}g.stroke();
-  g.fillStyle='#8b98ab';g.font='11px sans-serif';g.fillText((pcm.length/22050).toFixed(2)+'s',W-46,H-8);
+
+function drawWave(canvas, pcm) {
+  const dpr = window.devicePixelRatio || 1;
+  const r = canvas.getBoundingClientRect();
+  canvas.width = r.width*dpr; canvas.height = r.height*dpr;
+  const g = canvas.getContext('2d'); g.scale(dpr,dpr);
+  const W=r.width,H=r.height, mid=H/2;
+  g.fillStyle='#e9edf3'; g.fillRect(0,0,W,H);
+  g.strokeStyle='#5b8cff'; g.lineWidth=1; g.beginPath();
+  const step = Math.max(1, Math.floor(pcm.length/W));
+  for (let x=0;x<W;x++) {
+    let pk=0;
+    for (let i=x*step;i<Math.min((x+1)*step,pcm.length);i++) pk=Math.max(pk,Math.abs(pcm[i]));
+    const y=mid-pk*mid*0.92;
+    if(x===0)g.moveTo(x,y);else g.lineTo(x,y);
+  }
+  g.stroke();
+  g.strokeStyle='#d5dce6';g.beginPath();g.moveTo(0,mid);g.lineTo(W,mid);g.stroke();
+  g.fillStyle='#8b98ab';g.font='11px sans-serif';
+  g.fillText((pcm.length/22050).toFixed(2)+'s', W-46, H-8);
 }
-function synth(){
-  if(!tts)return null;
-  const text=$('text').value.trim()||'你好';
-  $('phonetic').textContent=textToPhonetic(text)||'（无可朗读内容）';
-  const pcm=tts.speak(text);lastWav=pcmToWav(pcm);
-  const f0=estimateF0(pcm).filter(p=>isFinite(p[1]));
-  const med=f0.length?f0.map(p=>p[1]).sort((a,b)=>a-b)[Math.floor(f0.length/2)]:0;
-  $('stats').innerHTML=`时长 <b>${(pcm.length/22050).toFixed(2)}s</b> · 采样率 <b>22050Hz</b> · 浊音帧 <b>${f0.length}</b> · F0中位 <b>${Math.round(med)}Hz</b>`;
-  drawCurve($('f0canvas'),estimateF0(pcm));drawWave($('wavcanvas'),pcm);
+
+async function synth() {
+  if (!tts) return;
+  let text = $('text').value.trim() || '你好';
+  const opts = engine==='phoneme' ? { engine:'phoneme', baseF0:+$('base').value, syllableMs:+$('dur').value } : { engine:'phonetic' };
+  // 纯谐音模式：把音色/语速/音调/音量作为 DECtalk 内联命令前置
+  if (engine==='phonetic') {
+    const cmds=[];
+    if ($('voice').value) cmds.push(`[:voice ${$('voice').value}]`);
+    cmds.push(`[:rate ${$('rate').value}]`, `[:pitch ${$('pitch').value}]`, `[:volume ${$('volume').value}]`);
+    text = cmds.join(' ') + ' ' + text;
+  }
+  $('status').textContent = '合成中…';
+  const note = engine==='phoneme' ? textToNotation(text, opts) : textToPhonetic(text);
+  const pcm = tts.speak(text, opts);
+  lastWav = pcmToWav(pcm);
+  $('notationTitle').textContent = engine==='phoneme' ? '生成的声调记谱' : '生成的英文谐音串';
+  $('notation').textContent = note || '（无可朗读内容）';
+  const sr = 22050, dur = pcm.length/sr;
+  const f0 = estimateF0(pcm, sr).filter(p=>isFinite(p[1]));
+  const med = f0.length ? f0.map(p=>p[1]).sort((a,b)=>a-b)[Math.floor(f0.length/2)] : 0;
+  $('stats').innerHTML = `时长 <b>${dur.toFixed(2)}s</b> · 采样率 <b>${sr}Hz</b> · 浊音帧 <b>${f0.length}</b> · F0中位 <b>${Math.round(med)}Hz</b>`;
+  drawCurve($('f0canvas'), [{ pts: estimateF0(pcm), color: '#5b8cff' }]);
+  drawWave($('wavcanvas'), pcm);
+  $('status').textContent = '就绪 · 点击播放试听';
   return pcm;
 }
-function play(pcm){
-  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
-  if(source){try{source.stop()}catch(e){}}
-  const buf=audioCtx.createBuffer(1,pcm.length,22050);buf.getChannelData(0).set(pcm);
-  source=audioCtx.createBufferSource();source.buffer=buf;source.connect(audioCtx.destination);source.start();
+
+function play(pcm) {
+  audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+  if (source) { try{source.stop()}catch(e){} }
+  const buf = audioCtx.createBuffer(1, pcm.length, 22050);
+  buf.getChannelData(0).set(pcm);
+  source = audioCtx.createBufferSource(); source.buffer = buf;
+  source.connect(audioCtx.destination); source.start();
 }
-$('play').onclick=()=>{const pcm=synth();if(pcm)play(pcm)};
-$('stop').onclick=()=>{if(source){try{source.stop()}catch(e){}source=null}};
-$('download').onclick=()=>{if(!lastWav)synth();if(!lastWav)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastWav],{type:'audio/wav'}));a.download='hanrhyme.wav';a.click();URL.revokeObjectURL(a.href)};
-const chips=['你好','中国','你好世界','谢谢','妈妈','天气不错','学习拼音','人工智能','今天星期几','妈','麻','马','骂'];
-for(const w of chips){const b=document.createElement('button');b.className='chip';b.textContent=w;b.onclick=()=>{$('text').value=w;const pcm=synth();if(pcm)play(pcm)};$('chips').appendChild(b)}
-(async()=>{
-  try{tts=await ChineseTTS.create({wasmUrl:'./src/sharpvox.wasm'});$('play').disabled=false;$('status').textContent='引擎就绪 · 可直接试听（完全离线）';synth()}
-  catch(e){$('status').innerHTML='<span class="err">引擎加载失败：'+e.message+'</span>'}
+
+$('engineSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-engine]');if(!b)return;
+  engine=b.dataset.engine;
+  [...$('engineSeg').children].forEach(x=>{x.classList.remove('on','alt');if(x===b)x.classList.add('on',engine==='phoneme'?'alt':'')});
+  $('advanced').classList.toggle('hidden',engine!=='phoneme');
+  $('voiceRow').classList.toggle('hidden',engine!=='phonetic');
+  synth();
+});
+$('play').onclick = async () => { const pcm = await synth(); if(pcm) play(pcm); };
+$('stop').onclick = () => { if(source){try{source.stop()}catch(e){} source=null;} };
+$('download').onclick = async () => {
+  if (!lastWav) await synth();
+  const blob = new Blob([lastWav], {type:'audio/wav'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sharpvox-' + Date.now() + '.wav';
+  a.click(); URL.revokeObjectURL(a.href);
+};
+for (const id of ['base','dur','rate','pitch','volume']) {
+  const o = $(id+'Out'); if(!o) continue; $(id).oninput = () => { o.textContent = $(id).value; synth(); };
+}
+if ($('voice')) $('voice').onchange = () => synth();
+
+const chips = ['你好','中国','你好世界','谢谢','妈妈','天气不错','学习拼音','人工智能','今天星期几','妈','麻','马','骂'];
+const box = $('chips');
+for (const w of chips) {
+  const b = document.createElement('button'); b.className='chip'+(w.length===1?' tone':'');
+  b.textContent = w; b.onclick = async () => { $('text').value=w; const pcm=await synth(); if(pcm)play(pcm); };
+  box.appendChild(b);
+}
+
+(async () => {
+  try {
+    tts = await ChineseTTS.create({ wasmUrl: './src/sharpvox.wasm' });
+    $('status').textContent = '引擎就绪 · 可直接试听（完全离线，无需联网）';
+    $('play').disabled = false;
+  } catch (e) {
+    $('status').innerHTML = '<span class="err">引擎加载失败：'+e.message+'（请用本地服务器打开本页，例如 python3 -m http.server）</span>';
+    return;
+  }
+  const tones = [['妈','#e74c3c'],['麻','#3498db'],['马','#2ecc71'],['骂','#9b59b6']];
+  const series = [];
+  for (const [ch,color] of tones) {
+    const pcm = tts.speak(ch, {engine:'phoneme', baseF0:180, syllableMs:420});
+    series.push({ pts: estimateF0(pcm), color });
+  }
+  drawCurve($('tonecanvas'), series);
+  await synth();
 })();
 </script>
+<div style="text-align:center;color:var(--muted);font-size:12.5px;padding:0 0 24px">
+  <a href="./api.html" style="color:var(--accent);text-decoration:none">HTTP API</a> ·
+  <a href="./turbowarp.html" style="color:var(--accent);text-decoration:none">TurboWarp 扩展</a> ·
+  <a href="https://github.com/4uYS/HanRhyme" style="color:var(--accent);text-decoration:none">GitHub</a>
+</div>
 </body>
 </html>

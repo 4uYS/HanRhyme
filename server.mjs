@@ -27,6 +27,18 @@ const num = (v, def) => (v === null || v === undefined || v === '' || !isFinite(
 const bool = (v, def) => (v === null || v === undefined || v === '' ? def
   : (v === false || v === 0 || v === '0' || v === 'false' || v === 'no' ? false : true));
 
+// 把音色/语速/音调/音量参数转成 DECtalk 内联命令前缀（原样透传给引擎）
+const VOICES = new Set(['', 'beth', 'chris', 'deborah', 'jack', 'jess', 'john', 'matt', 'pirate', 'tommy', 'whisper']);
+function voicePrefix(params) {
+  const cmds = [];
+  const v = String(params.voice ?? '').toLowerCase().trim();
+  if (VOICES.has(v) && v) cmds.push(`[:voice ${v}]`);
+  if (params.rate !== undefined && params.rate !== '') cmds.push(`[:rate ${clamp(Math.round(num(params.rate, 180)), 40, 600)}]`);
+  if (params.pitch !== undefined && params.pitch !== '') cmds.push(`[:pitch ${clamp(Math.round(num(params.pitch, 180)), 40, 500)}]`);
+  if (params.volume !== undefined && params.volume !== '') cmds.push(`[:volume ${clamp(Math.round(num(params.volume, 60)), 0, 100)}]`);
+  return cmds.length ? cmds.join(' ') + ' ' : '';
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -99,6 +111,8 @@ const server = http.createServer(async (req, res) => {
       const params = req.method === 'POST' ? await readBody(req) : Object.fromEntries(url.searchParams);
       const text = String(params.text ?? '');
       const engine = String(params.engine ?? 'phonetic') === 'phoneme' ? 'phoneme' : 'phonetic';
+      const prefix = engine === 'phonetic' ? voicePrefix(params) : '';
+      const textWithCmd = prefix + text;
       const opts = {
         baseF0: clamp(num(params.baseF0, 180), 60, 400),
         syllableMs: clamp(num(params.syllableMs, 190), 80, 1200),
@@ -108,7 +122,8 @@ const server = http.createServer(async (req, res) => {
         text,
         engine,
         options: opts,
-        phonetic: textToPhonetic(text),
+        prefix: prefix.trim(),
+        phonetic: textToPhonetic(textWithCmd),
         notation: engine === 'phoneme' ? textToNotation(text, opts) : null,
       });
     }
@@ -119,6 +134,8 @@ const server = http.createServer(async (req, res) => {
       const params = req.method === 'POST' ? await readBody(req) : Object.fromEntries(url.searchParams);
       const text = String(params.text ?? '');
       const engine = String(params.engine ?? 'phonetic') === 'phoneme' ? 'phoneme' : 'phonetic';
+      const prefix = engine === 'phonetic' ? voicePrefix(params) : '';
+      const textWithCmd = prefix + text;
       const opts = {
         engine,
         baseF0: clamp(num(params.baseF0, 180), 60, 400),
@@ -126,7 +143,7 @@ const server = http.createServer(async (req, res) => {
         pitchSmooth: bool(params.pitchSmooth, true),
       };
       if (!text.trim()) return json(res, 400, { error: '缺少 text 参数' });
-      const pcm = tts.speak(text, opts);
+      const pcm = tts.speak(textWithCmd, opts);
       if (!pcm.length) return json(res, 400, { error: '文本中没有可朗读的汉字' });
       const wav = Buffer.from(pcmToWav(pcm));
       res.writeHead(200, {
