@@ -32,6 +32,10 @@ class PinyinSynthesizer {
     this.vibratoDepth = 0.035; // 颤音深度 3.5%（原 1.8%）
     this.shimmerLevel = 0.06;  // 振幅微扰 6%（新增：逐周期随机幅度起伏）
 
+    // 平缓段定点扰动参数（后处理，针对合成后实际出现的平缓段）
+    this.flatThreshold = 0.045; // 平缓度阈值：flat 低于此值视为平缓段
+    this.ditherLevel = 0.10;    // 扰动强度：相对局部 RMS 的比例
+
     // 增益平衡：辐射滤波是高通，会大幅削弱浊音幅度，
     // 需要补偿以提升元音响度，使其与擦音噪声匹配
     this.voicedGain = 8.0;
@@ -581,6 +585,89 @@ class PinyinSynthesizer {
   /* ============ 后处理 ============ */
 
   /**
+   * 平缓段随机扰动（Dither Flat Regions）
+   *
+   * 背景：波形趋于平缓（局部变化率极低）时，任何微小的不连续或共振驻留
+   * 都会被听成刺耳的"炸音"。此前虽有 jitter/shimmer，但它们是激励源层面
+   * 的全局微扰，无法针对合成后实际出现的平缓段做定点处理。
+   *
+   * 本方法在合成后的波形上做一次"频谱/波形分析"：
+   *   1. 逐帧（窗口 5ms / 步进 2.5ms）计算局部平缓度
+   *      flat = 一阶差分RMS / 信号RMS  —— 等价于频谱高频占比，越小越平缓
+   *   2. 仅对「平缓度 < 阈值 且 非静音」的帧注入随机扰动，扰动幅度正比于
+   *      该帧局部 RMS，保证响度自适应、不喧宾夺主
+   *   3. 帧权重线性插值成连续的采样级权重场（平滑爬升/回落），
+   *      避免逐帧硬开关引入新的阶跃炸音
+   *   4. 随机源用 LCG + 轻度低通（避免纯白噪的嘶嘶声），只增加微差异
+   *
+   * 参数（实例属性，可运行时调整）：
+   *   flatThreshold 平缓度阈值，默认 0.045
+   *   ditherLevel   扰动强度（相对局部 RMS），默认 0.10
+   */
+  ditherFlatRegions(samples) {
+    const n = samples.length;
+    if (n < 512) return;
+    const out = new Float32Array(samples);
+    const TH = this.flatThreshold;
+    const LEVEL = this.ditherLevel;
+    const win = Math.max(64, Math.round(this.sr * 0.005)); // 5ms
+    const hop = Math.max(32, Math.round(this.sr * 0.0025)); // 2.5ms
+    const nf = Math.floor((n - win) / hop) + 1;
+    if (nf < 2) return;
+
+    const flat = new Float32Array(nf);
+    const rmsF = new Float32Array(nf);
+    const wt = new Float32Array(nf);
+
+    for (let f = 0; f < nf; f++) {
+      const st = f * hop;
+      let r = 0, d = 0;
+      for (let i = st; i < st + win; i++) {
+        const x = samples[i];
+        r += x * x;
+        const dd = x - samples[i + 1];
+        d += dd * dd;
+      }
+      const rms = Math.sqrt(r / win);
+      rmsF[f] = rms;
+      flat[f] = rms > 1e-5 ? Math.sqrt(d / win) / rms : 1;
+      // 平缓且非静音 → 权重 (1 - flat/TH)，flat 越小权重越大
+      if (rms < 0.02) wt[f] = 0;
+      else if (flat[f] < TH) wt[f] = 1 - flat[f] / TH;
+      else wt[f] = 0;
+    }
+
+    // 帧权重与局部 RMS 线性插值到采样级（连续，无阶跃）
+    const w = new Float32Array(n);
+    const rl = new Float32Array(n);
+    for (let f = 0; f < nf - 1; f++) {
+      const a = f * hop, b = Math.min(a + hop, n);
+      for (let i = a; i < b; i++) {
+        const t = (i - a) / hop;
+        w[i] = wt[f] * (1 - t) + wt[f + 1] * t;
+        rl[i] = rmsF[f] * (1 - t) + rmsF[f + 1] * t;
+      }
+    }
+    // 尾部补齐
+    const last = (nf - 1) * hop;
+    for (let i = last; i < n; i++) { w[i] = wt[nf - 1]; rl[i] = rmsF[nf - 1]; }
+
+    // 平滑随机源：LCG 白噪 → 一阶低通 → 轻度放大
+    let state = (this._flatSeed = ((this._flatSeed || 0x12345678) * 1664525 + 1013904223) >>> 0);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      const wn = (state / 0xffffffff) * 2 - 1;
+      lp = lp * 0.55 + wn * 0.45;
+      if (w[i] > 0) {
+        out[i] = samples[i] + (lp * 1.8) * rl[i] * LEVEL * w[i];
+      }
+    }
+    this._flatSeed = state;
+    samples.set(out);
+  }
+
+  /**
    * 振幅包络：起音、收音、自然衰减
    */
   applyEnvelope(samples, toneCfg) {
@@ -708,8 +795,14 @@ class PinyinSynthesizer {
     // 7. DC 阻断（关键：消除直流偏移，防止扬声器削波炸音）
     this.removeDC(output);
 
-    // 8. 包络与归一化
+    // 8. 包络
     this.applyEnvelope(output, toneCfg);
+
+    // 9. 平缓段定点扰动：分析波形/频谱，揪出平缓段增加随机差异（炸音修复）
+    //    放在归一化之前，扰动后由 normalize 重新锁定峰值，确保不削波
+    this.ditherFlatRegions(output);
+
+    // 10. 归一化
     this.normalize(output);
 
     return output;
