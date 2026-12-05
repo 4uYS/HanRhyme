@@ -3,62 +3,83 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>汉韵 HanRhyme · API 服务</title>
+<title>HanRhyme 汉韵 · 本地 API（片段标识符）</title>
 <style>
-  :root{--bg:#e0e5ec;--panel:#fff;--inset:#e9edf3;--text:#4a5568;--muted:#8b98ab;--accent:#5b8cff;--accent2:#2bb686;--radius:16px;--out:9px 9px 18px rgba(163,177,198,.65),-9px -9px 18px rgba(255,255,255,.95);--in:inset 5px 5px 10px rgba(163,177,198,.65),inset -5px -5px 10px rgba(255,255,255,.95)}
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#2b2f36;--sub:#6b7280;--line:#e5e7eb;--accent:#4f46e5;--green:#059669;--code:#1e1e2e}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;padding:30px 16px 70px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.7;padding:32px 16px 70px}
   .wrap{max-width:900px;margin:0 auto}
-  h1{font-size:24px;margin:0 0 4px;color:#3d4757}h1 small{font-size:.5em;color:var(--muted);font-weight:500}
-  .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
-  .panel{background:var(--panel);border-radius:var(--radius);box-shadow:var(--out);padding:20px 22px;margin-bottom:18px}
-  h2{font-size:15px;margin:0 0 12px;color:var(--muted)}
-  code{background:var(--inset);padding:2px 7px;border-radius:6px;font-size:12px;color:var(--accent2)}
-  pre{background:var(--inset);border-radius:12px;padding:16px;font-size:12.5px;overflow:auto;color:#5a6779;box-shadow:var(--in)}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid #d5dce6}th{color:var(--muted)}
+  h1{font-size:26px;margin:0 0 4px}h1 small{font-size:.5em;color:var(--sub);font-weight:500}
+  .sub{color:var(--sub);font-size:14px;margin-bottom:26px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:18px}
+  h2{font-size:16px;margin:0 0 12px}
+  code{background:#eef0f4;padding:2px 6px;border-radius:5px;font-size:12.5px}
+  pre{background:var(--code);color:#a6e3a1;border-radius:10px;padding:16px;font-size:12.5px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);white-space:nowrap}
   a{color:var(--accent)}
+  .pill{display:inline-block;background:#eef0f4;color:var(--accent);padding:3px 10px;border-radius:20px;font-size:12px;margin-right:6px}
+  .ok{color:var(--green);font-weight:600}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>汉韵 <small>HanRhyme · API 服务</small></h1>
-  <div class="sub">文本 → 语音的 HTTP 接口。GitHub Pages 只能托管静态页面，真正的 HTTP API 由独立 Node 服务提供。</div>
+  <h1>汉韵 <small>HanRhyme · 本地 API</small></h1>
+  <div class="sub">GitHub Pages 是纯静态托管，没有后端。HanRhyme 通过 <strong>URL 片段标识符（hash）</strong>实现 GET 风格的调用——所有数据在浏览器本地处理，汉字转拼音与文本转语音均不联网、无需 API Key。</div>
 
-  <div class="panel">
-    <h2>在线 API 服务</h2>
-    <p style="font-size:13px">已部署的在线服务（含 UI 操作界面与 HTTP API）：</p>
-    <pre>https://a81f882e1195e4a6d.app.workbuddy.host/?sharecode=O3OQBVGOF3</pre>
-    <p class="sub" style="margin:0">完整保留 <code>?sharecode=O3OQBVGOF3</code>（访问凭据）。</p>
+  <div class="card">
+    <h2>调用方式</h2>
+    <p>把接口路径与参数作为 hash 拼到主页地址后，打开即可执行。参数用 <code>URLSearchParams</code> 规则（<code>key=value&amp;key2=value2</code>，空格用 <code>+</code> 或 <code>%20</code>，中文用 <code>encodeURIComponent</code>）。</p>
+    <pre>https://4uys.github.io/HanRhyme/index.html#/api/&lt;接口&gt;?&lt;参数&gt;</pre>
+    <p class="sub" style="margin:10px 0 0">结果会显示在主页的 JSON 面板，同时通过 <code>window.HanRhymeAPI</code> Promise 与 <code>postMessage</code>（供 iframe 父页面）返回。</p>
   </div>
 
-  <div class="panel">
+  <div class="card">
     <h2>接口列表</h2>
     <table>
-      <tr><th>接口</th><th>说明</th><th>返回</th></tr>
-      <tr><td><code>GET /api/speak</code></td><td>文本转语音。<code>text</code>、<code>engine</code>（phonetic 默认 / phoneme）</td><td><code>audio/wav</code></td></tr>
-      <tr><td><code>GET /api/notation</code></td><td>查询谐音串 / 声调记谱</td><td><code>application/json</code></td></tr>
-      <tr><td><code>GET /api/health</code></td><td>健康检查</td><td><code>application/json</code></td></tr>
+      <tr><th>接口</th><th>参数</th><th>说明</th></tr>
+      <tr><td><code>#/api/health</code></td><td>—</td><td>健康检查：引擎、采样率、字典规模、精度</td></tr>
+      <tr><td><code>#/api/pinyin</code></td><td><code>text</code></td><td><span class="ok">汉字转拼音</span>，含汉字才转换，多音字按词组消歧</td></tr>
+      <tr><td><code>#/api/speak</code></td><td><code>text</code> <code>speed</code> <code>precision</code> <code>volume</code></td><td><span class="ok">文本转语音</span>并自动播放，返回时长/耗时</td></tr>
+      <tr><td><code>#/api/wav</code></td><td><code>text</code> <code>precision</code> <code>speed</code> <code>download=1</code></td><td>生成 WAV，返回 base64 dataUrl；download=1 触发下载</td></tr>
+      <tr><td><code>#/api/notation</code></td><td><code>text</code> <code>precision</code></td><td>记谱信息：拼音、共振峰级数、采样数、时长</td></tr>
     </table>
-    <p style="font-size:13px;margin-top:14px">均支持 GET（查询参数）与 POST（JSON body），已开放跨域。</p>
+    <p style="font-size:13px;color:var(--sub);margin-top:12px">参数默认值：<code>speed=1</code>、<code>precision=当前值</code>、<code>volume=80</code>（0–100）。</p>
   </div>
 
-  <div class="panel">
+  <div class="card">
     <h2>调用示例</h2>
-    <pre># 纯谐音（默认）
-curl -G "https://a81f882e1195e4a6d.app.workbuddy.host/api/speak" \
-  --data-urlencode "sharecode=O3OQBVGOF3" \
-  --data-urlencode "text=你好世界" -o hello.wav
+    <pre># 汉字转拼音
+https://4uys.github.io/HanRhyme/index.html#/api/pinyin?text=你好世界
 
-# 旧方案：音素 + 声调
-curl -G "https://a81f882e1195e4a6d.app.workbuddy.host/api/speak" \
-  --data-urlencode "sharecode=O3OQBVGOF3" \
-  --data-urlencode "text=你好世界" \
-  --data-urlencode "engine=phoneme" -o hello_tone.wav</pre>
+# 文本转语音并播放（精度 4）
+https://4uys.github.io/HanRhyme/index.html#/api/speak?text=你好世界&amp;precision=4
+
+# 生成 WAV 并下载
+https://4uys.github.io/HanRhyme/index.html#/api/wav?text=中国&amp;precision=2&amp;download=1
+
+# 记谱信息
+https://4uys.github.io/HanRhyme/index.html#/api/notation?text=长城</pre>
   </div>
 
-  <div class="panel" style="font-size:12.5px;color:var(--muted)">
-    本地自建服务：<code>node server.mjs</code>（见仓库），监听 <code>$PORT</code>。返回 <a href="index.html">首页</a>。
+  <div class="card">
+    <h2>脚本内调用（Promise）</h2>
+    <pre>const r = await window.HanRhymeAPI.pinyin('你好世界');
+// { text:'你好世界', pinyin:'nǐ hǎo shì jiè' }
+
+await window.HanRhymeAPI.speak('你好', { precision: 4, speed: 1, volume: 0.8 });
+
+const w = await window.HanRhymeAPI.wav('中国', { precision: 2 });
+// w.base64 / w.dataUrl / w.wav(ArrayBuffer)
+
+const h = await window.HanRhymeAPI.health();</pre>
+    <p class="sub" style="margin:10px 0 0">iframe 场景：父页面监听 <code>message</code> 事件，<code>event.data.source === 'HanRhyme'</code> 即为返回结果。</p>
+  </div>
+
+  <div class="card" style="font-size:13px;color:var(--sub)">
+    <span class="pill">纯前端</span><span class="pill">无后端</span><span class="pill">无网络请求</span><span class="pill">离线可用</span>
+    <div style="margin-top:10px">返回 <a href="index.html">主页</a> · <a href="easytts.js">扩展版 JS（TurboWarp）</a></div>
   </div>
 </div>
 </body>

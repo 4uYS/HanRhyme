@@ -1,321 +1,137 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>汉韵 HanRhyme · 中文语音合成试听与分析</title>
-<script type="importmap">
-{ "imports": { "pinyin-pro": "./src/vendor/pinyin-pro/index.mjs" } }
-</script>
-<style>
-  :root {
-    --bg:#e0e5ec; --panel:#ffffff; --inset:#e9edf3; --line:#d5dce6;
-    --text:#4a5568; --muted:#8b98ab; --accent:#5b8cff; --accent2:#2bb686;
-    --red:#e05a6b; --radius:16px;
-    --sd:rgba(163,177,198,.65); --sl:rgba(255,255,255,.95);
-    --out:9px 9px 18px var(--sd), -9px -9px 18px var(--sl);
-    --out-sm:5px 5px 10px var(--sd), -5px -5px 10px var(--sl);
-    --in:inset 5px 5px 10px var(--sd), inset -5px -5px 10px var(--sl);
-    --in-sm:inset 3px 3px 6px var(--sd), inset -3px -3px 6px var(--sl);
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    line-height: 1.6; padding: 28px 16px 60px; }
-  .wrap { max-width: 980px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0 0 4px; color:#3d4757; }
-  .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
-  .panel { background: var(--panel); border-radius: var(--radius); box-shadow: var(--out);
-    padding: 20px 22px; margin-bottom: 20px; }
-  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  input[type=text] { flex: 1 1 320px; background: var(--inset); border: none; color: var(--text);
-    padding: 12px 16px; border-radius: 12px; font-size: 16px; outline: none; box-shadow: var(--in); }
-  input[type=text]:focus { box-shadow: var(--in), 0 0 0 2px var(--accent); }
-  button { background: var(--panel); color: var(--accent); border: none; padding: 11px 20px;
-    border-radius: 12px; font-size: 14px; cursor: pointer; font-weight: 600; transition:.15s; box-shadow: var(--out-sm); }
-  button:hover { filter: brightness(1.03); }
-  button:active { box-shadow: var(--in-sm); }
-  button.primary{background:var(--accent);color:#fff}
-  button.ghost { color: var(--muted); }
-  button.stop { color: var(--red); }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  .seg { display:inline-flex; background:var(--inset); border-radius:12px; padding:5px; gap:5px; box-shadow:var(--in) }
-  .seg button { background:transparent; color:var(--muted); padding:8px 16px; font-size:13px; border-radius:9px; box-shadow:none }
-  .seg button:active{box-shadow:none}
-  .seg button.on { background:var(--panel); color:var(--accent); box-shadow:var(--out-sm) }
-  .seg button.on.alt { color:var(--accent2) }
-  .slider { display: flex; align-items: center; gap: 10px; min-width: 240px; }
-  .slider label { color: var(--muted); font-size: 13px; white-space: nowrap; min-width: 92px; }
-  .slider input { flex: 1; accent-color: var(--accent); }
-  .slider output { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 48px; text-align: right; color:var(--text); }
-  select { background:var(--inset);border:none;color:var(--text);padding:10px 14px;border-radius:11px;font-size:14px;outline:none;box-shadow:var(--in);cursor:pointer; }
-  select:focus { box-shadow:var(--in),0 0 0 2px var(--accent); }
-  .voicerow { display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid rgba(0,0,0,.05); }
-  .hidden { display:none!important }
-  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
-  .chip { background: var(--panel); color:var(--muted); padding: 6px 14px; border-radius: 20px; font-size: 13px;
-    cursor: pointer; box-shadow: var(--out-sm); }
-  .chip:hover { color: var(--accent); }
-  .chip:active { box-shadow: var(--in-sm); }
-  .chip.tone { color:var(--accent2); }
-  h2 { font-size: 15px; margin: 0 0 14px; color: var(--muted); font-weight: 600; }
-  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
-  #notation { background: var(--inset); border-radius: 12px; padding: 14px 16px;
-    color: var(--accent2); word-break: break-all; max-height: 130px; overflow: auto; box-shadow: var(--in); }
-  canvas { width: 100%; height: 190px; background: var(--inset); border-radius: 12px; display: block; box-shadow: var(--in); }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
-  .stats { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; font-size: 13px; color: var(--muted); }
-  .stats b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .legend { display: flex; flex-wrap:wrap; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 10px; }
-  .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-  .status { font-size: 13px; color: var(--muted); min-height: 20px; margin-top:10px; }
-  .err { color: var(--red); }
-  .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
-  code { background: var(--inset); padding: 2px 6px; border-radius: 6px; font-size: 12px; box-shadow: var(--in-sm); }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HanRhyme 汉韵 · 高精度共振峰中文/拼音语音合成，纯本地 JS，支持片段标识符调用本地 API">
+  <title>HanRhyme 汉韵 · 本地语音合成</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="wrap">
-  <h1>汉韵 <span style="font-size:.62em;color:var(--muted);font-weight:500;letter-spacing:.3px">HanRhyme</span></h1>
-  <div class="sub">中文语音合成 · 默认方案：拼音 → 英文谐音表 → DECtalk 英语自然连读（顺滑不颤）· 完全离线运行</div>
-
-  <div class="panel">
-    <div class="row">
-      <input type="text" id="text" value="你好，世界！" placeholder="输入中文，例如：你好世界">
-      <button id="play" class="primary">▶ 播放</button>
-      <button id="stop" class="stop ghost">■ 停止</button>
-      <button id="download" class="ghost">↓ 下载 WAV</button>
-    </div>
-    <div class="row" style="margin-top:16px">
-      <div class="seg" id="engineSeg">
-        <button data-engine="phonetic" class="on">纯谐音（推荐）</button>
-        <button data-engine="phoneme">音素 + 声调（对照）</button>
+  <div class="container">
+    <header class="header">
+      <div class="logo">
+        <span class="logo-icon">韵</span>
+        <div>
+          <h1>HanRhyme 汉韵</h1>
+          <p class="subtitle">高精度共振峰语音合成 · 内嵌 pinyin-pro 全量字典 · 纯本地</p>
+        </div>
       </div>
-    </div>
-    <div class="voicerow" id="voiceRow">
-      <div class="slider" style="min-width:auto"><label>音色</label>
-        <select id="voice">
-          <option value="">默认</option>
-          <option value="beth">Beth · 女声</option><option value="chris">Chris · 中性</option>
-          <option value="deborah">Deborah · 清晰</option><option value="jack">Jack · 男声</option>
-          <option value="jess">Jess · 女声</option><option value="john">John · 男声</option>
-          <option value="matt">Matt · 低沉</option><option value="pirate">Pirate · 海盗</option>
-          <option value="tommy">Tommy · 童声</option><option value="whisper">Whisper · 耳语</option>
-        </select>
+      <div class="badges">
+        <span class="badge">5+ 级共振峰</span>
+        <span class="badge">44.1kHz</span>
+        <span class="badge">离线可用</span>
+        <span class="badge">Hash API</span>
       </div>
-      <div class="slider"><label>语速</label><input type="range" id="rate" min="40" max="600" value="180"><output id="rateOut">180</output></div>
-      <div class="slider"><label>音调 Hz</label><input type="range" id="pitch" min="40" max="500" value="180"><output id="pitchOut">180</output></div>
-      <div class="slider"><label>音量</label><input type="range" id="volume" min="0" max="100" value="60"><output id="volumeOut">60</output></div>
-    </div>
-    <div class="row hidden" id="advanced" style="margin-top:16px">
-      <div class="slider"><label>基线音高</label><input type="range" id="base" min="100" max="280" value="180"><output id="baseOut">180</output></div>
-      <div class="slider"><label>单音节时长</label><input type="range" id="dur" min="100" max="500" value="190"><output id="durOut">190</output></div>
-    </div>
-    <div class="chips" id="chips"></div>
-    <div class="status" id="status">正在加载引擎…</div>
+    </header>
+
+    <main>
+      <section class="card input-card">
+        <div class="card-header">
+          <h2>输入中文或拼音</h2>
+          <span class="hint">支持汉字（如 你好世界）或带调拼音（如 nǐ hǎo）</span>
+        </div>
+        <div class="input-row">
+          <input type="text" id="pinyinInput" placeholder="例如：你好世界 / nǐ hǎo, zhōng guó" value="你好世界" autocomplete="off" spellcheck="false">
+          <button id="playBtn" class="btn btn-primary" title="播放 (空格键)">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+            <span>朗读</span>
+          </button>
+        </div>
+        <div id="modeLabel" class="mode-label">识别为拼音（可直接朗读）</div>
+        <div class="input-actions">
+          <button id="stopBtn" class="btn btn-ghost" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M6 6h12v12H6z"/></svg>停止
+          </button>
+          <button id="downloadBtn" class="btn btn-ghost" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7M5 18v2h14v-2H5z"/></svg>下载 WAV
+          </button>
+          <span class="status" id="status">就绪</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2>快速示例</h2><span class="hint">点击即可朗读</span></div>
+        <div class="examples" id="examples"></div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="control-group">
+          <label for="speedSlider">语速 <span class="value" id="speedValue">1.0×</span></label>
+          <input type="range" id="speedSlider" min="0.5" max="2" step="0.1" value="1">
+          <div class="range-labels"><span>慢</span><span>快</span></div>
+        </div>
+        <div class="control-group">
+          <label for="volumeSlider">音量 <span class="value" id="volumeValue">80%</span></label>
+          <input type="range" id="volumeSlider" min="0" max="100" step="1" value="80">
+          <div class="range-labels"><span>小</span><span>大</span></div>
+        </div>
+        <div class="control-group precision-control">
+          <label for="precisionInput">精度 <span class="value" id="precisionValue">2</span></label>
+          <div class="precision-input-row">
+            <button type="button" class="preset-btn" data-precision="1">1×</button>
+            <button type="button" class="preset-btn active" data-precision="2">2×</button>
+            <button type="button" class="preset-btn" data-precision="4">4×</button>
+            <button type="button" class="preset-btn" data-precision="8">8×</button>
+            <input type="number" id="precisionInput" min="1" step="1" value="2" title="可输入任意正整数，无上限">
+          </div>
+          <div class="precision-info" id="precisionInfo">7 级共振峰 · 每 16 采样更新 · 约 0.24s</div>
+        </div>
+      </section>
+
+      <section class="card viz-card">
+        <div class="card-header"><h2>波形可视化</h2><span class="hint">实时显示合成音频</span></div>
+        <canvas id="waveform" width="800" height="160"></canvas>
+      </section>
+
+      <!-- 本地 API · 片段标识符调用 -->
+      <section class="card api-card">
+        <div class="card-header"><h2>本地 API（片段标识符调用）</h2><span class="hint">无需服务器 · hash 即请求</span></div>
+        <p class="api-note">所有接口在浏览器本地处理。把下面的 hash 拼到本页 URL 后面（如 <code>index.html#/api/pinyin?text=你好</code>），即可像 GET 请求一样调用；结果会显示在下方的 JSON 面板，并通过 <code>window.HanRhymeAPI</code> 与 <code>postMessage</code> 返回。</p>
+        <div class="api-links">
+          <a href="#/api/health">health · 健康检查</a>
+          <a href="#/api/pinyin?text=你好世界">pinyin · 汉字转拼音</a>
+          <a href="#/api/speak?text=你好世界&precision=2">speak · 文本转语音</a>
+          <a href="#/api/wav?text=你好世界&precision=2&download=1">wav · 生成并下载</a>
+          <a href="#/api/notation?text=中国">notation · 记谱信息</a>
+        </div>
+        <pre id="apiResult" class="api-result">// 点击上方任一接口，结果将显示在这里
+// 首次加载默认显示健康检查</pre>
+      </section>
+
+      <section class="card info-card">
+        <details>
+          <summary>算法原理</summary>
+          <div class="info-content">
+            <p>采用 <strong>源-滤波器模型</strong>，基于 5 级共振峰合成并做多项精度增强：</p>
+            <ol>
+              <li><strong>声门流建模</strong>：Rosenberg 模型生成连续可导声门流</li>
+              <li><strong>唇端辐射滤波</strong>：一阶微分模拟嘴唇辐射（+6dB/oct）</li>
+              <li><strong>多级共振峰</strong>：F1–F5 全带建模，含独立带宽控制</li>
+              <li><strong>鼻音反共振峰</strong>：IIR 陷波模拟鼻腔耦合</li>
+              <li><strong>声调精细控制</strong>：F0 曲线叠加 jitter 与 vibrato</li>
+              <li><strong>协同发音</strong>：音节间共振峰平滑过渡</li>
+              <li><strong>噪声整形</strong>：擦音/塞擦音带通滤波白噪声</li>
+              <li><strong>DC 阻断 + 软限幅</strong>：消除直流偏移，杜绝炸音</li>
+              <li><strong>内嵌 pinyin-pro 字典</strong>：20891 单字 + 4082 多音词组，最长匹配消歧</li>
+            </ol>
+            <p><strong>精度参数（无上限）：</strong>共振峰级数 <code>5 + (N-1)×2</code>，滤波器更新间隔 <code>32/N</code> 采样。值越大越精细。</p>
+            <p><strong>资源占用：</strong>44.1kHz，基准内存约 3–5MB，全部本地浮点运算，无网络、无后端、无 API Key。</p>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <p>HanRhyme 汉韵 · 共振峰合成 · 内嵌 pinyin-pro · 纯前端 · 数据不出本地</p>
+      <p class="footer-links"><a href="api.html">API 文档</a> · <a href="easytts.js">扩展版 JS</a> · <a href="README.md">README</a></p>
+    </footer>
   </div>
 
-  <div class="panel">
-    <h2 id="notationTitle">生成的英文谐音串</h2>
-    <div id="notation" class="mono">—</div>
-    <div class="stats" id="stats"></div>
-  </div>
-
-  <div class="grid2">
-    <div class="panel">
-      <h2>基频 F0 曲线</h2>
-      <canvas id="f0canvas"></canvas>
-      <div class="legend"><span><i style="background:var(--accent)"></i>本次合成</span></div>
-    </div>
-    <div class="panel">
-      <h2>波形 / 能量包络</h2>
-      <canvas id="wavcanvas"></canvas>
-    </div>
-  </div>
-
-  <div class="panel" id="tonePanel">
-    <h2>四声参考轮廓（妈 mā / 麻 má / 马 mǎ / 骂 mà）</h2>
-    <canvas id="tonecanvas"></canvas>
-    <div class="legend">
-      <span><i style="background:#e74c3c"></i>一声 阴平</span>
-      <span><i style="background:#3498db"></i>二声 阳平</span>
-      <span><i style="background:#27ae60"></i>三声 上声</span>
-      <span><i style="background:#9b59b6"></i>四声 去声</span>
-    </div>
-    <div class="note">此四声参考图来自旧「音素+声调」方案。默认纯谐音方案不带四声轮廓，4 个字读音相同；如需四声请切换到「音素+声调」。</div>
-  </div>
-</div>
-
-<script type="module">
-import { ChineseTTS, textToPhonetic, textToNotation, pcmToWav } from './src/index.js';
-
-const $ = id => document.getElementById(id);
-let tts = null, audioCtx = null, source = null, lastWav = null, engine = 'phonetic';
-
-// F0 估计（自相关法），与测试脚本一致
-function estimateF0(buf, sr = 22050, fmin = 80, fmax = 400) {
-  const frame = Math.round(sr * 0.04), hop = Math.round(sr * 0.015);
-  const minLag = Math.floor(sr / fmax), maxLag = Math.ceil(sr / fmin);
-  const out = [];
-  for (let s = 0; s + frame <= buf.length; s += hop) {
-    let e = 0, mean = 0;
-    for (let i = 0; i < frame; i++) { e += buf[s+i]*buf[s+i]; mean += buf[s+i]; }
-    mean /= frame;
-    if (Math.sqrt(e/frame) < 0.008) { out.push([s/sr, NaN]); continue; }
-    let best = -1, lag = 0;
-    for (let L = minLag; L <= maxLag; L++) {
-      let num=0,d1=0,d2=0;
-      for (let i = 0; i < frame - L; i++) {
-        const a = buf[s+i]-mean, b = buf[s+i+L]-mean;
-        num += a*b; d1 += a*a; d2 += b*b;
-      }
-      const c = num/(Math.sqrt(d1*d2)+1e-9);
-      if (c > best) { best = c; lag = L; }
-    }
-    out.push([s/sr, best > 0.55 ? sr/lag : NaN]);
-  }
-  return out;
-}
-
-function drawCurve(canvas, series, { ymin=70, ymax=330, xmax=null } = {}) {
-  const dpr = window.devicePixelRatio || 1;
-  const r = canvas.getBoundingClientRect();
-  canvas.width = r.width*dpr; canvas.height = r.height*dpr;
-  const g = canvas.getContext('2d'); g.scale(dpr,dpr);
-  const W = r.width, H = r.height, pad = 30;
-  g.fillStyle = '#e9edf3'; g.fillRect(0,0,W,H);
-  const maxT = xmax || Math.max(...series.flatMap(s => s.pts.map(p=>p[0])), 0.1);
-  const X = t => pad + (t/maxT)*(W-pad-10);
-  const Y = f => H-pad - ((f-ymin)/(ymax-ymin))*(H-pad-14);
-  g.strokeStyle = '#d5dce6'; g.lineWidth = 1; g.font = '10px sans-serif'; g.fillStyle = '#8b98ab';
-  for (const hz of [100,150,200,250,300]) {
-    g.beginPath(); g.moveTo(pad,Y(hz)); g.lineTo(W-10,Y(hz)); g.stroke();
-    g.fillText(hz+'Hz', 4, Y(hz)+3);
-  }
-  for (const s of series) {
-    g.strokeStyle = s.color; g.lineWidth = 2; g.beginPath();
-    let started = false;
-    for (const [t,f] of s.pts) {
-      if (!isFinite(f)) { started = false; continue; }
-      const x=X(t), y=Y(f);
-      if (!started) { g.moveTo(x,y); started=true; } else g.lineTo(x,y);
-    }
-    g.stroke();
-  }
-}
-
-function drawWave(canvas, pcm) {
-  const dpr = window.devicePixelRatio || 1;
-  const r = canvas.getBoundingClientRect();
-  canvas.width = r.width*dpr; canvas.height = r.height*dpr;
-  const g = canvas.getContext('2d'); g.scale(dpr,dpr);
-  const W=r.width,H=r.height, mid=H/2;
-  g.fillStyle='#e9edf3'; g.fillRect(0,0,W,H);
-  g.strokeStyle='#5b8cff'; g.lineWidth=1; g.beginPath();
-  const step = Math.max(1, Math.floor(pcm.length/W));
-  for (let x=0;x<W;x++) {
-    let pk=0;
-    for (let i=x*step;i<Math.min((x+1)*step,pcm.length);i++) pk=Math.max(pk,Math.abs(pcm[i]));
-    const y=mid-pk*mid*0.92;
-    if(x===0)g.moveTo(x,y);else g.lineTo(x,y);
-  }
-  g.stroke();
-  g.strokeStyle='#d5dce6';g.beginPath();g.moveTo(0,mid);g.lineTo(W,mid);g.stroke();
-  g.fillStyle='#8b98ab';g.font='11px sans-serif';
-  g.fillText((pcm.length/22050).toFixed(2)+'s', W-46, H-8);
-}
-
-async function synth() {
-  if (!tts) return;
-  let text = $('text').value.trim() || '你好';
-  const opts = engine==='phoneme' ? { engine:'phoneme', baseF0:+$('base').value, syllableMs:+$('dur').value } : { engine:'phonetic' };
-  // 纯谐音模式：把音色/语速/音调/音量作为 DECtalk 内联命令前置
-  if (engine==='phonetic') {
-    const cmds=[];
-    if ($('voice').value) cmds.push(`[:voice ${$('voice').value}]`);
-    cmds.push(`[:rate ${$('rate').value}]`, `[:pitch ${$('pitch').value}]`, `[:volume ${$('volume').value}]`);
-    text = cmds.join(' ') + ' ' + text;
-  }
-  $('status').textContent = '合成中…';
-  const note = engine==='phoneme' ? textToNotation(text, opts) : textToPhonetic(text);
-  const pcm = tts.speak(text, opts);
-  lastWav = pcmToWav(pcm);
-  $('notationTitle').textContent = engine==='phoneme' ? '生成的声调记谱' : '生成的英文谐音串';
-  $('notation').textContent = note || '（无可朗读内容）';
-  const sr = 22050, dur = pcm.length/sr;
-  const f0 = estimateF0(pcm, sr).filter(p=>isFinite(p[1]));
-  const med = f0.length ? f0.map(p=>p[1]).sort((a,b)=>a-b)[Math.floor(f0.length/2)] : 0;
-  $('stats').innerHTML = `时长 <b>${dur.toFixed(2)}s</b> · 采样率 <b>${sr}Hz</b> · 浊音帧 <b>${f0.length}</b> · F0中位 <b>${Math.round(med)}Hz</b>`;
-  drawCurve($('f0canvas'), [{ pts: estimateF0(pcm), color: '#5b8cff' }]);
-  drawWave($('wavcanvas'), pcm);
-  $('status').textContent = '就绪 · 点击播放试听';
-  return pcm;
-}
-
-function play(pcm) {
-  audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
-  if (source) { try{source.stop()}catch(e){} }
-  const buf = audioCtx.createBuffer(1, pcm.length, 22050);
-  buf.getChannelData(0).set(pcm);
-  source = audioCtx.createBufferSource(); source.buffer = buf;
-  source.connect(audioCtx.destination); source.start();
-}
-
-$('engineSeg').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-engine]');if(!b)return;
-  engine=b.dataset.engine;
-  [...$('engineSeg').children].forEach(x=>{x.classList.remove('on','alt');if(x===b)x.classList.add('on',engine==='phoneme'?'alt':'')});
-  $('advanced').classList.toggle('hidden',engine!=='phoneme');
-  $('voiceRow').classList.toggle('hidden',engine!=='phonetic');
-  synth();
-});
-$('play').onclick = async () => { const pcm = await synth(); if(pcm) play(pcm); };
-$('stop').onclick = () => { if(source){try{source.stop()}catch(e){} source=null;} };
-$('download').onclick = async () => {
-  if (!lastWav) await synth();
-  const blob = new Blob([lastWav], {type:'audio/wav'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'sharpvox-' + Date.now() + '.wav';
-  a.click(); URL.revokeObjectURL(a.href);
-};
-for (const id of ['base','dur','rate','pitch','volume']) {
-  const o = $(id+'Out'); if(!o) continue; $(id).oninput = () => { o.textContent = $(id).value; synth(); };
-}
-if ($('voice')) $('voice').onchange = () => synth();
-
-const chips = ['你好','中国','你好世界','谢谢','妈妈','天气不错','学习拼音','人工智能','今天星期几','妈','麻','马','骂'];
-const box = $('chips');
-for (const w of chips) {
-  const b = document.createElement('button'); b.className='chip'+(w.length===1?' tone':'');
-  b.textContent = w; b.onclick = async () => { $('text').value=w; const pcm=await synth(); if(pcm)play(pcm); };
-  box.appendChild(b);
-}
-
-(async () => {
-  try {
-    tts = await ChineseTTS.create({ wasmUrl: './src/sharpvox.wasm' });
-    $('status').textContent = '引擎就绪 · 可直接试听（完全离线，无需联网）';
-    $('play').disabled = false;
-  } catch (e) {
-    $('status').innerHTML = '<span class="err">引擎加载失败：'+e.message+'（请用本地服务器打开本页，例如 python3 -m http.server）</span>';
-    return;
-  }
-  const tones = [['妈','#e74c3c'],['麻','#3498db'],['马','#2ecc71'],['骂','#9b59b6']];
-  const series = [];
-  for (const [ch,color] of tones) {
-    const pcm = tts.speak(ch, {engine:'phoneme', baseF0:180, syllableMs:420});
-    series.push({ pts: estimateF0(pcm), color });
-  }
-  drawCurve($('tonecanvas'), series);
-  await synth();
-})();
-</script>
-<div style="text-align:center;color:var(--muted);font-size:12.5px;padding:0 0 24px">
-  <a href="./api.html" style="color:var(--accent);text-decoration:none">HTTP API</a> ·
-  <a href="./turbowarp.html" style="color:var(--accent);text-decoration:none">TurboWarp 扩展</a> ·
-  <a href="https://github.com/4uYS/HanRhyme" style="color:var(--accent);text-decoration:none">GitHub</a>
-</div>
+  <script src="js/pinyin-data.js"></script>
+  <script src="js/synthesizer.js"></script>
+  <script src="js/hanzi-dict.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

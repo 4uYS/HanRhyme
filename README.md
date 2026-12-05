@@ -1,106 +1,78 @@
 # 汉韵 HanRhyme
 
 [![GitHub Pages](https://img.shields.io/badge/demo-GitHub%20Pages-2bb686)](https://4uys.github.io/HanRhyme/)
-[![TurboWarp Extension](https://img.shields.io/badge/TurboWarp-extension-5b8cff)](https://turbowarp.org/editor?extension=https://4uys.github.io/HanRhyme/HanRhyme.js)
+[![TurboWarp Extension](https://img.shields.io/badge/TurboWarp-extension-e95860)](https://turbowarp.org/editor?extension=https://4uys.github.io/HanRhyme/easytts.js)
 [![License: MIT](https://img.shields.io/badge/license-MIT-gray)](LICENSE)
 
-> 中文语音合成：拼音经 413 音节英文谐音表，交给 DECtalk 英语自然连读——顺滑不颤。
+> 高精度共振峰中文/拼音语音合成 · 内嵌 pinyin-pro 全量字典 · 纯本地 JS · 支持片段标识符（hash）调用本地 API。
 
-汉韵把 Turbowarp 的 [SharpVox/DECtalk 扩展](https://extensions.turbowarp.org/NishiOwO/dectalk.js) 改造成**标准 ES Module**，并加上中文朗读能力。相比逐音素画声调轮廓的方案（音素边界固有"颤"感），谐音方案让 DECtalk 按英语自然连读，音色顺滑、无颤。完全离线，无需联网、无需 API Key。
+HanRhyme（汉韵）用**源-滤波器共振峰合成**在浏览器本地把汉字或拼音合成为语音，无需后端、无需联网、无需 API Key。输入汉字时由内嵌的 pinyin-pro 字典（20891 单字 + 4082 多音词组）转成带调拼音，再交给合成器；多音字按词组最长匹配消歧。
 
-「汉」指汉语、汉字，「韵」指音韵、韵律——用英文谐音桥接、让 DECtalk 自然连读出汉语的韵味（HanRhyme）。
+「汉」指汉语、汉字，「韵」指音韵、韵律——让汉字在本地自然成韵。
 
-## 在线体验
+## 在线地址
 
 | 入口 | 地址 |
 |---|---|
-| GitHub Pages 演示（浏览器端 WASM） | https://4uys.github.io/HanRhyme/ |
-| TurboWarp 一键加载 | https://turbowarp.org/editor?extension=https://4uys.github.io/HanRhyme/HanRhyme.js |
-| HTTP API 服务 + UI | https://a81f882e1195e4a6d.app.workbuddy.host/?sharecode=O3OQBVGOF3 |
+| GitHub Pages 演示 | https://4uys.github.io/HanRhyme/ |
+| 本地 API 文档 | https://4uys.github.io/HanRhyme/api.html |
+| TurboWarp 一键加载（Easy TTS） | https://turbowarp.org/editor?extension=https://4uys.github.io/HanRhyme/easytts.js |
 
-## 方案
+## 片段标识符 API（GET 风格，全部本地处理）
 
-默认（纯谐音，顺滑不颤）：
+GitHub Pages 只能托管静态页面，因此用 URL hash 充当"请求行"，前端解析后本地执行：
 
 ```
-中文 → pinyin-pro 拼音 → 英文谐音表（src/phonetic-map.js）
-     → 空格连接 → DECtalk 英语 TTS 自然连读 → WASM PCM → WAV
+https://4uys.github.io/HanRhyme/index.html#/api/<接口>?<参数>
 ```
 
-可选（音素 + 声调曲线，有四声但略有颤）：`speak(text, { engine: 'phoneme' })`。
+| 接口 | 参数 | 说明 |
+|---|---|---|
+| `#/api/health` | — | 健康检查（引擎/字典/精度） |
+| `#/api/pinyin` | `text` | **汉字转拼音** |
+| `#/api/speak` | `text` `speed` `precision` `volume` | **文本转语音**并播放 |
+| `#/api/wav` | `text` `precision` `speed` `download=1` | 生成 WAV（base64 / 下载） |
+| `#/api/notation` | `text` `precision` | 记谱/分析信息 |
 
-## 仓库结构（两类 JS 分开）
+脚本内可直接 `await window.HanRhymeAPI.speak('你好', { precision: 4 })`；iframe 场景通过 `postMessage` 返回结果。详见 [api.html](api.html)。
+
+## 仓库结构（原版 JS 与扩展版 JS）
 
 ```
 HanRhyme/
-├── index.html              # GitHub Pages 主页（纯前端试听）
-├── api.html                # HTTP API 说明
-├── turbowarp.html          # TurboWarp 扩展安装说明
-├── HanRhyme.js             # 【扩展专用 JS】TurboWarp 单文件扩展（自动生成，含内嵌 WASM）
-├── build-extension.mjs     # 扩展构建脚本
-├── extension-entry.js      # 扩展打包入口
-├── server.mjs              # Node HTTP API 服务（/api/speak 等）
-├── src/                    # 【原生 JS 模块】
-│   ├── index.js            # 主模块 ChineseTTS / textToPhonetic / textToNotation / pcmToWav
-│   ├── phonetic-map.js     # 拼音 → 英文谐音表
-│   ├── phonetic-map-seg.js # 带连字符谐音表（声调实验用）
-│   ├── phonetic-tts.js     # 谐音+声调实验（plain/level/contour）
-│   ├── pinyin-map.js       # 拼音 → ARPABET 音素
-│   ├── tone.js             # 四声 <时长,音高> 轮廓
-│   ├── sharpvox.mjs/.wasm  # SharpVox WASM 引擎
-│   └── vendor/pinyin-pro/  # pinyin-pro ESM（浏览器离线用）
-├── .github/workflows/
-│   └── pages.yml           # push 时自动部署 GitHub Pages
-└── scripts/
-    └── generate-submission.mjs  # 自动生成收录/PR 材料
+├── index.html            # 主页：原版合成 UI + 中文输入 + hash API 结果面板
+├── api.html              # 本地 API 文档
+├── easytts.js            # 【扩展版 JS】TurboWarp / Gandi / CCW 单文件扩展（Easy TTS）
+├── js/
+│   ├── pinyin-data.js    # 声学数据：共振峰/带宽/鼻音零点/示例
+│   ├── synthesizer.js    # 共振峰合成器核心
+│   ├── hanzi-dict.js     # 内嵌 pinyin-pro 汉字→拼音字典（本地）
+│   ├── api.js            # hash 路由 + window.HanRhymeAPI（本地接口）
+│   └── app.js            # UI 交互逻辑
+├── css/style.css         # 样式
+├── .nojekyll             # 禁用 Jekyll，保证静态资源原样发布
+└── .github/workflows/pages.yml  # push 自动部署 GitHub Pages
 ```
 
-## 作为模块使用
+- **原版 JS**：`js/*` + `index.html`，网页端合成器与本地 API。
+- **扩展版 JS**：`easytts.js`，TurboWarp 扩展，ID `easytts`，内嵌同一字典与合成器，离线可用。
+
+## 模块用法
 
 ```js
-import { ChineseTTS, textToPhonetic, pcmToWav } from './src/index.js';
-
-const tts = await ChineseTTS.create({ wasmUrl: './src/sharpvox.wasm' });
-const pcm = tts.speak('你好世界');        // Float32Array @ 22050Hz
-const wav = pcmToWav(pcm);               // ArrayBuffer
-console.log(textToPhonetic('你好世界'));  // "nee how shir jyeh"
+// 浏览器：按顺序引入 pinyin-data.js → synthesizer.js → hanzi-dict.js → api.js
+const r = await window.HanRhymeAPI.wav('你好世界', { precision: 4 });
+const audio = new Audio(r.dataUrl); audio.play();
 ```
 
-Node 端用 `ChineseTTS.create({ wasmBinary: fs.readFileSync('./src/sharpvox.wasm') })`。
+## 算法要点
 
-## 音色与音效（DECtalk 内联命令）
+源-滤波器模型：Rosenberg 声门流 → 多级共振峰（F1–F5，带宽独立）→ 鼻音反共振峰 → 唇端辐射 → DC 阻断 + tanh 软限幅。F0 叠加 jitter/vibrato，音节间共振峰平滑过渡；擦音用带通白噪声。精度参数 N 控制共振峰级数 `5+(N-1)×2` 与更新间隔 `32/N`，无上限。
 
-默认纯谐音方案支持 DECtalk 内联命令，直接写进文本即可，全程生效：
+## 部署
 
-```
-[:voice pirate] 你好世界          # 切换音色
-[:rate 220] 你好                  # 语速 40-600
-[:pitch 200] 你好                 # 音调 40-500Hz
-[:volume 80] 你好                 # 音量 0-100
-[:tone 1000,500]                  # 纯哔声（频率Hz, 时长ms）
-[:klattsch on] ... [:klattsch off] # 切换到音素演唱模式
-```
+`.github/workflows/pages.yml` 在 push 到 `main` 时自动部署整个仓库根目录到 GitHub Pages（含 `.nojekyll`）。也可在仓库 Settings → Pages 选择 GitHub Actions。
 
-10 种内置音色：`beth`（女声）、`chris`（中性）、`deborah`（清晰）、`jack`、`jess`、`john`、`matt`（低沉）、`pirate`（海盗）、`tommy`（童声）、`whisper`（耳语）。`textToPhonetic()` 会自动把这些命令按段切分、原样透传给引擎，不会把命令当中文拆成音素。
+## License
 
-TurboWarp 扩展提供对应积木：`设置音色为`、`设置语速为`、`设置音调为`、`设置音量为`、`重置音色与音效`（共 9 个积木）。
-
-## HTTP API
-
-见 [api.html](api.html)。核心接口：`GET /api/speak`（text→WAV）、`GET /api/notation`（谐音串/记谱 JSON）、`GET /api/health`。默认 `engine=phonetic`，可选 `engine=phoneme`。
-
-纯谐音模式额外支持 `voice`、`rate`、`pitch`、`volume` 参数，例如：
-
-```
-GET /api/speak?text=你好世界&voice=pirate&rate=220&pitch=200&volume=80
-```
-
-## 收录 / 推流
-
-- TurboWarp 官方扩展列表收录材料见 [`submission/turbowarp.md`](submission/turbowarp.md)。
-- Awesome 列表 PR 文案见 [`submission/awesome.md`](submission/awesome.md)。
-- `.github/workflows/pages.yml` 在每次 push 时自动部署 Pages 并刷新收录材料。
-
-## 许可
-
-SharpVox 引擎 BSD-3-Clause；pinyin-pro MIT；本项目 MIT。
+MIT
