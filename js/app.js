@@ -27,8 +27,11 @@ let currentSource = null;
 let lastAudioData = null;
 let lastPinyin = '';
 let synth = null;
+let _initDone = false;
 
 function init() {
+  if (_initDone) return;
+  _initDone = true;
   synth = new PinyinSynthesizer(44100);
   setPrecision(2);
 
@@ -264,4 +267,16 @@ function setPrecision(p, updateInput = true) {
   else { precisionInfo.style.color = ''; }
 }
 
-document.addEventListener('DOMContentLoaded', init);
+// 暴露给懒加载器手动调用（UI 是动态注入的，DOMContentLoaded 时元素尚不存在）
+window.HanRhymeAppInit = init;
+// 兜底：若脚本在 DOM 已就绪时被同步加载（非懒加载场景），直接初始化
+if (document.readyState === 'complete' && document.getElementById('pinyinInput') && !window.__HR_INITED__) {
+  window.__HR_INITED__ = true;
+  init();
+}
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.__HR_INITED__ && document.getElementById('pinyinInput')) {
+    window.__HR_INITED__ = true;
+    init();
+  }
+});

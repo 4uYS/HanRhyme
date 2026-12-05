@@ -1,137 +1,149 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="HanRhyme 汉韵 · 高精度共振峰中文/拼音语音合成，纯本地 JS，支持片段标识符调用本地 API">
-  <title>HanRhyme 汉韵 · 本地语音合成</title>
-  <link rel="stylesheet" href="css/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FD271D">
+<meta name="description" content="HanRhyme 汉韵 · 高精度共振峰中文语音合成，纯本地 JS，支持片段标识符调用本地 API">
+<title>HanRhyme 汉韵 · 本地语音合成</title>
+<style>
+  /* ===== 启动屏：内联以保证纯红背景秒开 ===== */
+  :root{
+    --hr-red:#FD271D;        /* 取自扩展封面主色 rgb(253,39,29) */
+    --hr-red-dark:#C41810;
+    --hr-red-deep:#9C120C;
+    --hr-white:#fff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--hr-red);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    overflow-x:hidden;
+  }
+  /* 启动屏 */
+  #boot{
+    position:fixed;inset:0;z-index:9999;
+    background:var(--hr-red);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    color:#fff;
+    transition:opacity .5s ease, visibility .5s;
+  }
+  #boot.done{opacity:0;visibility:hidden;pointer-events:none}
+  /* 几何装饰块 */
+  .geo{position:absolute;background:var(--hr-red-deep);opacity:.55}
+  .geo.sq{width:54px;height:54px}
+  .geo.tri{width:0;height:0;background:none;
+    border-left:30px solid transparent;border-right:30px solid transparent;
+    border-bottom:52px solid var(--hr-red-deep)}
+  .geo.ci{width:40px;height:40px;border-radius:50%;background:var(--hr-red-deep)}
+  .geo.g1{top:8%;left:9%}
+  .geo.g2{top:14%;right:12%;transform:rotate(20deg)}
+  .geo.g3{bottom:11%;left:14%;transform:rotate(-15deg)}
+  .geo.g4{bottom:7%;right:9%}
+  .geo.g5{top:46%;left:4%;width:14px;height:14px;border-radius:50%}
+  .geo.g6{top:38%;right:5%;width:20px;height:20px}
+
+  /* HR 图标：白色实心圆 + 红色粗体 HR */
+  .hr-mark{
+    position:relative;z-index:2;
+    width:132px;height:132px;border-radius:50%;
+    background:#fff;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 0 0 rgba(255,255,255,.35);
+  }
+  .hr-mark span{
+    font-family:Arial,Helvetica,sans-serif;
+    font-size:46px;font-weight:900;letter-spacing:-3px;
+    color:var(--hr-red);
+    line-height:1;
+  }
+  /* 白色脉冲圆圈 */
+  .pulse-ring{
+    position:absolute;z-index:1;
+    width:132px;height:132px;border-radius:50%;
+    border:3px solid #fff;
+    pointer-events:none;
+    animation:pulse 2.1s cubic-bezier(.2,.6,.3,1) infinite;
+  }
+  .pulse-ring.r2{animation-delay:.7s}
+  .pulse-ring.r3{animation-delay:1.4s}
+  @keyframes pulse{
+    0%{transform:scale(1);opacity:.9}
+    100%{transform:scale(3.1);opacity:0}
+  }
+  /* 进入引擎加载阶段：停止脉冲，聚焦进度条 */
+  .pulse-ring.stop{animation:none;opacity:0;transition:opacity .4s ease}
+  .boot-title{
+    position:relative;z-index:2;margin-top:34px;
+    font-size:15px;font-weight:800;letter-spacing:6px;text-transform:uppercase;
+  }
+  .boot-sub{
+    position:relative;z-index:2;margin-top:8px;
+    font-size:12px;letter-spacing:3px;opacity:.85;
+  }
+  /* 阶段2：引擎加载进度条 */
+  #progress-wrap{
+    position:relative;z-index:2;
+    margin-top:40px;width:min(380px,78vw);
+    opacity:0;transform:translateY(12px);
+    transition:opacity .35s ease,transform .35s ease;
+    pointer-events:none;
+  }
+  #progress-wrap.show{opacity:1;transform:translateY(0)}
+  .progress-head{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:12px;letter-spacing:2px;margin-bottom:10px;font-weight:700;
+  }
+  .progress-pct{font-variant-numeric:tabular-nums;font-size:14px;font-weight:900}
+  .progress-track{
+    height:14px;border:3px solid #fff;background:rgba(255,255,255,.22);
+    overflow:hidden;
+  }
+  .progress-fill{
+    height:100%;width:0%;background:#fff;
+    transition:width .12s linear;
+  }
+  .progress-task{
+    margin-top:9px;font-size:11px;letter-spacing:1px;opacity:.85;
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+  }
+  /* 主应用容器：初始隐藏 */
+  #app-root{opacity:0;transition:opacity .5s ease}
+  #app-root.show{opacity:1}
+</style>
 </head>
 <body>
-  <div class="container">
-    <header class="header">
-      <div class="logo">
-        <span class="logo-icon">韵</span>
-        <div>
-          <h1>HanRhyme 汉韵</h1>
-          <p class="subtitle">高精度共振峰语音合成 · 内嵌 pinyin-pro 全量字典 · 纯本地</p>
-        </div>
+  <!-- ===== 启动屏 ===== -->
+  <div id="boot">
+    <div class="geo sq g1"></div>
+    <div class="geo tri g2"></div>
+    <div class="geo ci g3"></div>
+    <div class="geo sq g4"></div>
+    <div class="geo ci g5"></div>
+    <div class="geo sq g6"></div>
+
+    <div class="pulse-ring r1"></div>
+    <div class="pulse-ring r2"></div>
+    <div class="pulse-ring r3"></div>
+
+    <div class="hr-mark"><span>HR</span></div>
+    <div class="boot-title">HanRhyme</div>
+    <div class="boot-sub" id="bootSub">汉韵 · 本地语音合成</div>
+
+    <div id="progress-wrap">
+      <div class="progress-head">
+        <span>正在加载语音引擎</span>
+        <span class="progress-pct" id="progressPct">0%</span>
       </div>
-      <div class="badges">
-        <span class="badge">5+ 级共振峰</span>
-        <span class="badge">44.1kHz</span>
-        <span class="badge">离线可用</span>
-        <span class="badge">Hash API</span>
-      </div>
-    </header>
-
-    <main>
-      <section class="card input-card">
-        <div class="card-header">
-          <h2>输入中文或拼音</h2>
-          <span class="hint">支持汉字（如 你好世界）或带调拼音（如 nǐ hǎo）</span>
-        </div>
-        <div class="input-row">
-          <input type="text" id="pinyinInput" placeholder="例如：你好世界 / nǐ hǎo, zhōng guó" value="你好世界" autocomplete="off" spellcheck="false">
-          <button id="playBtn" class="btn btn-primary" title="播放 (空格键)">
-            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
-            <span>朗读</span>
-          </button>
-        </div>
-        <div id="modeLabel" class="mode-label">识别为拼音（可直接朗读）</div>
-        <div class="input-actions">
-          <button id="stopBtn" class="btn btn-ghost" disabled>
-            <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M6 6h12v12H6z"/></svg>停止
-          </button>
-          <button id="downloadBtn" class="btn btn-ghost" disabled>
-            <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7M5 18v2h14v-2H5z"/></svg>下载 WAV
-          </button>
-          <span class="status" id="status">就绪</span>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-header"><h2>快速示例</h2><span class="hint">点击即可朗读</span></div>
-        <div class="examples" id="examples"></div>
-      </section>
-
-      <section class="card controls-card">
-        <div class="control-group">
-          <label for="speedSlider">语速 <span class="value" id="speedValue">1.0×</span></label>
-          <input type="range" id="speedSlider" min="0.5" max="2" step="0.1" value="1">
-          <div class="range-labels"><span>慢</span><span>快</span></div>
-        </div>
-        <div class="control-group">
-          <label for="volumeSlider">音量 <span class="value" id="volumeValue">80%</span></label>
-          <input type="range" id="volumeSlider" min="0" max="100" step="1" value="80">
-          <div class="range-labels"><span>小</span><span>大</span></div>
-        </div>
-        <div class="control-group precision-control">
-          <label for="precisionInput">精度 <span class="value" id="precisionValue">2</span></label>
-          <div class="precision-input-row">
-            <button type="button" class="preset-btn" data-precision="1">1×</button>
-            <button type="button" class="preset-btn active" data-precision="2">2×</button>
-            <button type="button" class="preset-btn" data-precision="4">4×</button>
-            <button type="button" class="preset-btn" data-precision="8">8×</button>
-            <input type="number" id="precisionInput" min="1" step="1" value="2" title="可输入任意正整数，无上限">
-          </div>
-          <div class="precision-info" id="precisionInfo">7 级共振峰 · 每 16 采样更新 · 约 0.24s</div>
-        </div>
-      </section>
-
-      <section class="card viz-card">
-        <div class="card-header"><h2>波形可视化</h2><span class="hint">实时显示合成音频</span></div>
-        <canvas id="waveform" width="800" height="160"></canvas>
-      </section>
-
-      <!-- 本地 API · 片段标识符调用 -->
-      <section class="card api-card">
-        <div class="card-header"><h2>本地 API（片段标识符调用）</h2><span class="hint">无需服务器 · hash 即请求</span></div>
-        <p class="api-note">所有接口在浏览器本地处理。把下面的 hash 拼到本页 URL 后面（如 <code>index.html#/api/pinyin?text=你好</code>），即可像 GET 请求一样调用；结果会显示在下方的 JSON 面板，并通过 <code>window.HanRhymeAPI</code> 与 <code>postMessage</code> 返回。</p>
-        <div class="api-links">
-          <a href="#/api/health">health · 健康检查</a>
-          <a href="#/api/pinyin?text=你好世界">pinyin · 汉字转拼音</a>
-          <a href="#/api/speak?text=你好世界&precision=2">speak · 文本转语音</a>
-          <a href="#/api/wav?text=你好世界&precision=2&download=1">wav · 生成并下载</a>
-          <a href="#/api/notation?text=中国">notation · 记谱信息</a>
-        </div>
-        <pre id="apiResult" class="api-result">// 点击上方任一接口，结果将显示在这里
-// 首次加载默认显示健康检查</pre>
-      </section>
-
-      <section class="card info-card">
-        <details>
-          <summary>算法原理</summary>
-          <div class="info-content">
-            <p>采用 <strong>源-滤波器模型</strong>，基于 5 级共振峰合成并做多项精度增强：</p>
-            <ol>
-              <li><strong>声门流建模</strong>：Rosenberg 模型生成连续可导声门流</li>
-              <li><strong>唇端辐射滤波</strong>：一阶微分模拟嘴唇辐射（+6dB/oct）</li>
-              <li><strong>多级共振峰</strong>：F1–F5 全带建模，含独立带宽控制</li>
-              <li><strong>鼻音反共振峰</strong>：IIR 陷波模拟鼻腔耦合</li>
-              <li><strong>声调精细控制</strong>：F0 曲线叠加 jitter 与 vibrato</li>
-              <li><strong>协同发音</strong>：音节间共振峰平滑过渡</li>
-              <li><strong>噪声整形</strong>：擦音/塞擦音带通滤波白噪声</li>
-              <li><strong>DC 阻断 + 软限幅</strong>：消除直流偏移，杜绝炸音</li>
-              <li><strong>内嵌 pinyin-pro 字典</strong>：20891 单字 + 4082 多音词组，最长匹配消歧</li>
-            </ol>
-            <p><strong>精度参数（无上限）：</strong>共振峰级数 <code>5 + (N-1)×2</code>，滤波器更新间隔 <code>32/N</code> 采样。值越大越精细。</p>
-            <p><strong>资源占用：</strong>44.1kHz，基准内存约 3–5MB，全部本地浮点运算，无网络、无后端、无 API Key。</p>
-          </div>
-        </details>
-      </section>
-    </main>
-
-    <footer>
-      <p>HanRhyme 汉韵 · 共振峰合成 · 内嵌 pinyin-pro · 纯前端 · 数据不出本地</p>
-      <p class="footer-links"><a href="api.html">API 文档</a> · <a href="easytts.js">扩展版 JS</a> · <a href="README.md">README</a></p>
-    </footer>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-task" id="progressTask">initializing…</div>
+    </div>
   </div>
 
-  <script src="js/pinyin-data.js"></script>
-  <script src="js/synthesizer.js"></script>
-  <script src="js/hanzi-dict.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
+  <!-- ===== 主界面（懒加载注入） ===== -->
+  <div id="app-root"></div>
+
+  <script src="js/loader.js"></script>
 </body>
 </html>
