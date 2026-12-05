@@ -25,7 +25,6 @@
   #boot{
     position:fixed;inset:0;z-index:9999;
     background:var(--hr-red);
-    display:flex;align-items:center;justify-content:center;flex-direction:column;
     color:#fff;
     transition:opacity .5s ease, visibility .5s;
   }
@@ -44,6 +43,13 @@
   .geo.g5{top:46%;left:4%;width:14px;height:14px;border-radius:50%}
   .geo.g6{top:38%;right:5%;width:20px;height:20px}
 
+  /* HR 舞台：固定在屏幕正中，图标与脉冲同心 */
+  .hr-stage{
+    position:absolute;top:50%;left:50%;
+    width:132px;height:132px;
+    transform:translate(-50%,-50%);
+    z-index:2;
+  }
   /* HR 图标：白色实心圆 + 红色粗体 HR */
   .hr-mark{
     position:relative;z-index:2;
@@ -58,9 +64,10 @@
     color:var(--hr-red);
     line-height:1;
   }
-  /* 白色脉冲圆圈 */
+  /* 白色脉冲圆圈：相对 hr-stage 同心（用负 margin 居中，避免覆盖 scale 动画） */
   .pulse-ring{
     position:absolute;z-index:1;
+    top:50%;left:50%;margin:-66px 0 0 -66px;
     width:132px;height:132px;border-radius:50%;
     border:3px solid #fff;
     pointer-events:none;
@@ -75,22 +82,25 @@
   /* 进入引擎加载阶段：停止脉冲，聚焦进度条 */
   .pulse-ring.stop{animation:none;opacity:0;transition:opacity .4s ease}
   .boot-title{
-    position:relative;z-index:2;margin-top:34px;
+    position:absolute;z-index:2;top:calc(50% + 96px);left:0;right:0;
+    text-align:center;
     font-size:15px;font-weight:800;letter-spacing:6px;text-transform:uppercase;
   }
   .boot-sub{
-    position:relative;z-index:2;margin-top:8px;
+    position:absolute;z-index:2;top:calc(50% + 126px);left:0;right:0;
+    text-align:center;
     font-size:12px;letter-spacing:3px;opacity:.85;
   }
   /* 阶段2：引擎加载进度条 */
   #progress-wrap{
-    position:relative;z-index:2;
-    margin-top:40px;width:min(380px,78vw);
-    opacity:0;transform:translateY(12px);
+    position:absolute;z-index:2;top:calc(50% + 172px);left:50%;
+    width:min(380px,78vw);
+    transform:translate(-50%,12px);
+    opacity:0;
     transition:opacity .35s ease,transform .35s ease;
     pointer-events:none;
   }
-  #progress-wrap.show{opacity:1;transform:translateY(0)}
+  #progress-wrap.show{opacity:1;transform:translate(-50%,0)}
   .progress-head{
     display:flex;justify-content:space-between;align-items:baseline;
     font-size:12px;letter-spacing:2px;margin-bottom:10px;font-weight:700;
@@ -123,11 +133,12 @@
     <div class="geo ci g5"></div>
     <div class="geo sq g6"></div>
 
-    <div class="pulse-ring r1"></div>
-    <div class="pulse-ring r2"></div>
-    <div class="pulse-ring r3"></div>
-
-    <div class="hr-mark"><span>HR</span></div>
+    <div class="hr-stage">
+      <div class="pulse-ring r1"></div>
+      <div class="pulse-ring r2"></div>
+      <div class="pulse-ring r3"></div>
+      <div class="hr-mark"><span>HR</span></div>
+    </div>
     <div class="boot-title">HanRhyme</div>
     <div class="boot-sub" id="bootSub">汉韵 · 本地语音合成</div>
 
