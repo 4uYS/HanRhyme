@@ -8,6 +8,10 @@
 (function () {
   'use strict';
 
+  // 版本号：脚本改动时递增，强制浏览器拉取最新文件（配合 no-store 双保险）
+  var VER = '20261205b';
+  function vurl(p) { return p + (p.indexOf('?') >= 0 ? '&' : '?') + 'v=' + VER; }
+
   var boot = document.getElementById('boot');
   var bootSub = document.getElementById('bootSub');
   var progressWrap = document.getElementById('progress-wrap');
@@ -37,7 +41,7 @@
 
   /** 流式 fetch 文本，按字节回传进度；随后以内联 script 执行以保证全局作用域 */
   function loadScript(item, basePct) {
-    return fetch(item.src, { cache: 'force-cache' }).then(function (resp) {
+    return fetch(vurl(item.src), { cache: 'no-store' }).then(function (resp) {
       if (!resp.ok) throw new Error(item.src + ' HTTP ' + resp.status);
       var total = parseInt(resp.headers.get('content-length'), 10) || item.weight * 1024;
       if (!resp.body || !resp.body.getReader) {
@@ -75,7 +79,7 @@
     return new Promise(function (resolve, reject) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = href;
+      link.href = vurl(href);
       link.onload = resolve;
       link.onerror = resolve; // 样式失败不阻断
       document.head.appendChild(link);
@@ -83,7 +87,7 @@
   }
 
   function loadUi() {
-    return fetch('ui.html', { cache: 'force-cache' })
+    return fetch(vurl('ui.html'), { cache: 'no-store' })
       .then(function (r) { return r.text(); })
       .then(function (html) { appRoot.innerHTML = html; });
   }
@@ -135,8 +139,18 @@
 
     /* ---------- 阶段 3：显示主界面 ---------- */
     // 触发 app 的初始化（app.js 在 DOMContentLoaded 之后才注入，需手动调用）
+    if (typeof window.HanRhymeAppInit !== 'function') {
+      // 兜底：若拿到的是旧版 app.js（没有暴露初始化入口），无缓存重新拉取一次
+      console.warn('[HanRhyme] 检测到旧版 app.js，正在重新加载');
+      try {
+        var fresh = await fetch(vurl('js/app.js') + '&_fresh=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); });
+        execInline(fresh, 'js/app.js(fresh)');
+      } catch (e) { console.error('[HanRhyme] 重新加载 app.js 失败', e); }
+    }
     if (typeof window.HanRhymeAppInit === 'function') {
       try { window.HanRhymeAppInit(); } catch (e) { console.error('[HanRhyme] 初始化失败', e); }
+    } else {
+      console.error('[HanRhyme] 无法初始化交互层，请强制刷新（Ctrl+F5）清除缓存');
     }
     // 处理 hash API（api.js 注入时 DOM 可能已就绪，这里再触发一次确保生效）
     if (window.HanRhymeAPI && typeof window.HanRhymeAPI.handleHash === 'function') {

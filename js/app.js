@@ -2,24 +2,13 @@
  * 应用交互逻辑（HanRhyme v2）
  * 连接合成器、汉字拼音字典、本地 API 与 UI
  */
+(function () {
+'use strict';
 
-// DOM 元素
-const pinyinInput = document.getElementById('pinyinInput');
-const playBtn = document.getElementById('playBtn');
-const stopBtn = document.getElementById('stopBtn');
-const downloadBtn = document.getElementById('downloadBtn');
-const speedSlider = document.getElementById('speedSlider');
-const volumeSlider = document.getElementById('volumeSlider');
-const speedValue = document.getElementById('speedValue');
-const volumeValue = document.getElementById('volumeValue');
-const precisionInput = document.getElementById('precisionInput');
-const precisionValue = document.getElementById('precisionValue');
-const precisionInfo = document.getElementById('precisionInfo');
-const presetBtns = document.querySelectorAll('.preset-btn');
-const status = document.getElementById('status');
-const canvas = document.getElementById('waveform');
-const examplesContainer = document.getElementById('examples');
-const modeLabel = document.getElementById('modeLabel');
+// DOM 元素（在 init 内延迟获取，避免脚本重复执行时 DOM 尚未注入或变量重复声明）
+let pinyinInput, playBtn, stopBtn, downloadBtn, speedSlider, volumeSlider;
+let speedValue, volumeValue, precisionInput, precisionValue, precisionInfo;
+let presetBtns, status, canvas, examplesContainer, modeLabel;
 
 // 状态
 let audioContext = null;
@@ -30,8 +19,32 @@ let synth = null;
 let _initDone = false;
 
 function init() {
-  if (_initDone) return;
+  if (_initDone || window.__HR_BOUND__) return;
   _initDone = true;
+  window.__HR_BOUND__ = true;
+
+  // 抓取 DOM 元素
+  pinyinInput = document.getElementById('pinyinInput');
+  playBtn = document.getElementById('playBtn');
+  stopBtn = document.getElementById('stopBtn');
+  downloadBtn = document.getElementById('downloadBtn');
+  speedSlider = document.getElementById('speedSlider');
+  volumeSlider = document.getElementById('volumeSlider');
+  speedValue = document.getElementById('speedValue');
+  volumeValue = document.getElementById('volumeValue');
+  precisionInput = document.getElementById('precisionInput');
+  precisionValue = document.getElementById('precisionValue');
+  precisionInfo = document.getElementById('precisionInfo');
+  presetBtns = document.querySelectorAll('.preset-btn');
+  status = document.getElementById('status');
+  canvas = document.getElementById('waveform');
+  examplesContainer = document.getElementById('examples');
+  modeLabel = document.getElementById('modeLabel');
+  if (!pinyinInput || !playBtn || !canvas) {
+    console.error('[HanRhyme] 关键 DOM 元素缺失，初始化中止');
+    return;
+  }
+
   synth = new PinyinSynthesizer(44100);
   setPrecision(2);
 
@@ -270,13 +283,10 @@ function setPrecision(p, updateInput = true) {
 // 暴露给懒加载器手动调用（UI 是动态注入的，DOMContentLoaded 时元素尚不存在）
 window.HanRhymeAppInit = init;
 // 兜底：若脚本在 DOM 已就绪时被同步加载（非懒加载场景），直接初始化
-if (document.readyState === 'complete' && document.getElementById('pinyinInput') && !window.__HR_INITED__) {
-  window.__HR_INITED__ = true;
+if (document.readyState === 'complete' && document.getElementById('pinyinInput')) {
   init();
 }
 document.addEventListener('DOMContentLoaded', function () {
-  if (!window.__HR_INITED__ && document.getElementById('pinyinInput')) {
-    window.__HR_INITED__ = true;
-    init();
-  }
+  if (document.getElementById('pinyinInput')) init();
 });
+})();
