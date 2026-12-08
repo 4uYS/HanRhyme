@@ -741,6 +741,83 @@ class PinyinSynthesizer {
   /* ============ 主合成接口 ============ */
 
   /**
+   * 基于音节结构估算相对时长系数
+   * 依据普通话音素时长统计：阻碍音（擦音/塞擦音）与复合韵母需要更长的发音时间。
+   * 返回相对于基准音节的系数（约 0.95 ~ 1.20），用于让节奏更接近真实语流。
+   */
+  syllableDurationFactor(syllable) {
+    const { initial, final } = this.splitSyllable(syllable);
+    const cfg = INITIAL_CONFIG[initial] || INITIAL_CONFIG[''];
+    let factor = 1.0;
+
+    // 声母类型：摩擦/塞擦需要额外时长
+    switch (cfg.type) {
+      case 'fricative':  factor += 0.08; break;
+      case 'affricate':  factor += 0.06; break;
+      case 'aspirated':  factor += 0.04; break; // 送气塞音
+      case 'stop':       factor += 0.02; break;
+      case 'nasal':
+      case 'approximant': factor += 0.02; break;
+      default: break; // 零声母
+    }
+
+    // 韵母结构：复韵母/鼻韵母有滑动或鼻化过渡，适当延长
+    const fcfg = FINAL_CONFIG[final] || FINAL_CONFIG['a'];
+    if (fcfg.v && fcfg.v.length >= 2) factor += 0.05;   // 复韵母
+    if (fcfg.v && fcfg.v.length >= 3) factor += 0.03;   // 三合韵母
+    if (fcfg.nasal) factor += 0.05;                      // 鼻韵母
+
+    return factor;
+  }
+
+  /**
+   * 普通话协同变调（连读变调）
+   * 依据普通话语音学规则（真实语音语料中普遍存在，标贝/AISHELL 韵律标注佐证）：
+   *   1. 三声 + 三声：前一个三声 → 二声（nǐ hǎo → ní hǎo）
+   *   2. 三声 + 非三声：三声 → 半三声（只降不升）
+   *   3. "一"：单念/词尾本调一声；四声前→二声；一二三声前→四声
+   *   4. "不"：四声前→二声；其余本调四声
+   * @param {Array<{syllable:string,tone:number}>} parsed
+   * @returns {Array<number|string>} 变调后的声调数组（'3h' 表示半三声）
+   */
+  applyToneSandhi(parsed) {
+    const n = parsed.length;
+    const tones = parsed.map(p => p.tone);
+    const orig = parsed.map(p => p.tone);
+
+    for (let i = 0; i < n; i++) {
+      const syl = parsed[i].syllable;
+      const nextTone = i < n - 1 ? orig[i + 1] : null;
+      const atEnd = i === n - 1;
+
+      // 规则1&2：三声变调
+      if (orig[i] === 3) {
+        if (!atEnd && nextTone === 3) {
+          tones[i] = 2;             // 三三相连，前字变阳平
+        } else if (!atEnd) {
+          tones[i] = '3h';          // 三声在非三声前 → 半三声
+        }
+        // 词尾三声保持完整 3
+      }
+
+      // 规则3："一" yi1 变调
+      if (syl === 'yi' && orig[i] === 1 && !atEnd) {
+        if (nextTone === 4) tones[i] = 2;        // 四声前 → 二声（yí）
+        else if (nextTone === 1 || nextTone === 2 || nextTone === 3) {
+          tones[i] = 4;                          // 一二三声前 → 四声（yì）
+        }
+      }
+
+      // 规则4："不" bu4 变调
+      if (syl === 'bu' && orig[i] === 4 && !atEnd && nextTone === 4) {
+        tones[i] = 2;                            // 四声前 → 二声（bú）
+      }
+    }
+
+    return tones;
+  }
+
+  /**
    * 提取音节的共振峰（用于协同发音）
    */
   getSyllableFormants(syllableInput) {
@@ -760,11 +837,14 @@ class PinyinSynthesizer {
    * @param {string} syllableInput - 拼音（如 'nǐ' 或 'ni3'）
    * @param {number} durationMs - 音节时长
    * @param {object} coarticulation - 协同发音上下文 {start, end, strength}
+   * @param {number|string} toneOverride - 变调后的声调覆盖（可选）
    * @returns {Float32Array}
    */
-  synthesizeSyllable(syllableInput, durationMs = 340, coarticulation = null) {
-    // 1. 解析
-    const { syllable, tone } = this.normalizeSyllable(syllableInput);
+  synthesizeSyllable(syllableInput, durationMs = 340, coarticulation = null, toneOverride = null) {
+    // 1. 解析（变调覆盖优先）
+    const parsed = this.normalizeSyllable(syllableInput);
+    const syllable = parsed.syllable;
+    const tone = toneOverride !== null ? toneOverride : parsed.tone;
     const { initial, final } = this.splitSyllable(syllable);
 
     // 2. 配置
@@ -818,11 +898,19 @@ class PinyinSynthesizer {
     const syllables = text.trim().split(/[\s,，、；;]+/).filter(s => s.length > 0);
     if (syllables.length === 0) return new Float32Array(0);
 
-    // 预解析所有音节（用于协同发音）
-    const parsed = syllables.map(s => ({
-      input: s,
-      formants: this.getSyllableFormants(s),
-    }));
+    // 预解析所有音节（用于协同发音 + 变调）
+    const parsed = syllables.map(s => {
+      const norm = this.normalizeSyllable(s);
+      return {
+        input: s,
+        syllable: norm.syllable,
+        tone: norm.tone,
+        formants: this.getSyllableFormants(s),
+      };
+    });
+
+    // 协同变调：还原真实连续语流中的声调
+    const sandhiTones = this.applyToneSandhi(parsed);
 
     const gapSamples = Math.floor(55 / speed / 1000 * this.sr);
     const parts = [];
@@ -835,8 +923,9 @@ class PinyinSynthesizer {
         end: i < parsed.length - 1 ? parsed[i + 1].formants.start : null,
         strength: 0.28,
       };
-      const duration = Math.floor(340 / speed);
-      const audio = this.synthesizeSyllable(item.input, duration, coart);
+      // 音素时长：基准 330ms × 音节结构系数（声母/韵母类型）
+      const duration = Math.floor(330 * this.syllableDurationFactor(item.syllable) / speed);
+      const audio = this.synthesizeSyllable(item.input, duration, coart, sandhiTones[i]);
       parts.push(audio);
       totalSamples += audio.length + gapSamples;
     }
